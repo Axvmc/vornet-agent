@@ -3,16 +3,16 @@ import { NextResponse } from "next/server";
 export async function POST(req: Request) {
   const { email, password } = await req.json().catch(() => ({}));
 
-  // MOCK — nanti ganti ke endpoint asli Lela
   if (email === "operator@vornet.id" && password === "rahasia") {
     return NextResponse.json({
-      token: "mock-jwt-token",
-      user: { id: "1", name: "Admin Vornet", role: "admin" },
+      token: "mock-token-" + Date.now(),
+      name: "Operator VORNET",
+      role: "operator",
     });
   }
 
   return NextResponse.json(
-    { detail: "Invalid credentials" },
+    { error: "Email atau password salah" },
     { status: 401 }
   );
 }
