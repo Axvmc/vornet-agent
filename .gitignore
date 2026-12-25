@@ -1,0 +1,12 @@
+﻿.env
+.env.local
+.env.*.local
+node_modules/
+.next/
+.turbo/
+.venv/
+__pycache__/
+*.pyc
+.langgraph_api/
+data/*.sqlite
+*.log

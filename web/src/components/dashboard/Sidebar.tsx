@@ -1,0 +1,67 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import React from "react";
+import { Settings } from "lucide-react";
+
+const MENU = [
+  { href: "/dashboard", label: "Dashboard" },
+  { href: "/dashboard/devices", label: "Devices" },
+  { href: "/dashboard/topology", label: "Interface Topology" },
+  { href: "/dashboard/chat", label: "Vornet AI" },
+  { href: "/dashboard/audit", label: "Logs" },
+  { href: "/dashboard/reports", label: "Reports" },
+];
+
+export function Sidebar() {
+  const pathname = usePathname();
+  const isSettingsActive = pathname.startsWith("/dashboard/settings");
+
+  return (
+    <aside className="flex w-56 shrink-0 flex-col border-r border-neutral-200 bg-white">
+      {/* Logo */}
+      <div className="flex h-14 items-center gap-2 px-4">
+        <span className="text-lg font-bold text-red-600">✱ Vornet</span>
+      </div>
+
+      {/* Menu utama */}
+      <nav className="flex-1 space-y-1 px-2 py-2">
+        {MENU.map((item) => {
+          const active =
+            item.href === "/dashboard"
+              ? pathname === "/dashboard"
+              : pathname.startsWith(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm ${
+                active
+                  ? "bg-red-50 font-semibold text-red-600"
+                  : "text-neutral-600 hover:bg-neutral-100"
+              }`}
+            >
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* Settings di paling bawah, pakai ikon gear */}
+      <div className="border-t border-neutral-200 px-2 py-2">
+        <Link
+          href="/dashboard/settings"
+          className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm ${
+            isSettingsActive
+              ? "bg-red-50 font-semibold text-red-600"
+              : "text-neutral-600 hover:bg-neutral-100"
+          }`}
+        >
+          <Settings className="h-4 w-4" />
+          Settings
+        </Link>
+      </div>
+    </aside>
+  );
+}
