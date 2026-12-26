@@ -397,7 +397,7 @@ export function VornetChat() {
           <img
             src="/vornet-logo.webp"
             alt="Vornet" 
-            className="h-8 w-auto mix-blend-multiply"
+            className="h-20 w-auto mix-blend-multiply"
           />
         </div>
 
