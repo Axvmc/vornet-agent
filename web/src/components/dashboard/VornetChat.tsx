@@ -1,11 +1,32 @@
 "use client";
+// Wajib di Next.js App Router karena komponen ini pakai hook React (useState/useEffect).
 
-import React, { useEffect, useRef, useState } from "react";
+/* =========================================================================
+   [1] IMPORT LIBRARY & HOOK
+   ========================================================================= */
+import { Markdown } from "./Markdown";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import { Client } from "@langchain/langgraph-sdk";
+// SDK resmi LangGraph: bikin thread, ambil state, stream jawaban, resume interrupt.
+import { useRouter, useSearchParams } from "next/navigation";
+// useRouter: ubah URL; useSearchParams: baca ?threadId= & ?q=.
 
+/* =========================================================================
+   [2] TIPE DATA
+   ========================================================================= */
 type Msg = { role: "user" | "ai"; content: string };
 type ThreadItem = { thread_id: string; title?: string; updated_at?: string };
+type PendingApproval = {
+  type?: string;
+  device_id?: string;
+  reason?: string;
+  diff?: string;
+  question?: string;
+};
 
+/* =========================================================================
+   [3] KONFIGURASI API (lewat proxy Next.js /api)
+   ========================================================================= */
 const apiUrl =
   typeof window !== "undefined"
     ? `${window.location.origin}${process.env.NEXT_PUBLIC_API_URL ?? "/api"}`
@@ -13,106 +34,381 @@ const apiUrl =
 
 const client = new Client({ apiUrl });
 
+/* =========================================================================
+   [4] HELPER: NORMALISASI TEKS PESAN AI
+   ========================================================================= */
+function extractText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((c: any) => (typeof c === "string" ? c : c?.text ?? c?.content ?? ""))
+      .join("");
+  }
+  if (content == null) return "";
+  return JSON.stringify(content);
+}
+
+/* =========================================================================
+   [5] HELPER: AMBIL INTERRUPT HANYA DARI EVENT "updates"
+   ========================================================================= */
+function extractInterruptFromUpdate(data: any): PendingApproval | null {
+  if (!data || typeof data !== "object") return null;
+  const entries = Array.isArray(data) ? data : Object.values(data);
+
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") continue;
+
+    const intr = (entry as any).__interrupt__;
+    if (Array.isArray(intr) && intr.length > 0) {
+      const val = intr[0]?.value ?? intr[0];
+      if (val && typeof val === "object" && (val.type === "config_approval" || val.device_id)) {
+        return val as PendingApproval;
+      }
+    }
+
+    for (const v of Object.values(entry as object)) {
+      if (v && typeof v === "object" && "__interrupt__" in (v as any)) {
+        const arr = (v as any).__interrupt__;
+        if (Array.isArray(arr) && arr.length > 0) {
+          const val = arr[0]?.value ?? arr[0];
+          if (val && typeof val === "object" && (val.type === "config_approval" || val.device_id)) {
+            return val as PendingApproval;
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/* =========================================================================
+   [6] KOMPONEN UTAMA VORNET CHAT
+   ========================================================================= */
 export function VornetChat() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlThreadId = searchParams.get("threadId");
+  const urlQuery = searchParams.get("q");
+
   const [threads, setThreads] = useState<ThreadItem[]>([]);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [pendingApproval, setPendingApproval] = useState<PendingApproval | null>(null);
 
-  // load daftar thread
-useEffect(() => {
-  client.threads.search({ limit: 20 }).then((res) => {
-const mapped = (res as any[])
-  .map((t) => {
-    const raw =
-      t.metadata?.title ||
-      t.values?.title ||
-      t.values?.messages?.[0]?.content ||
-      "";
-    return {
-      thread_id: t.thread_id,
-      title: typeof raw === "string" && raw.trim() ? raw.trim().slice(0, 40) : "New Chat",
-    };
-  })
-  .filter((t) => t.title !== "New Chat"); // hapus yang tanpa judul
-    setThreads(mapped);
-  });
-}, []);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const sendingRef = useRef(false);
+  const resolvingApprovalRef = useRef(false);
+  const lastAutoSentQuery = useRef<string | null>(null);
+
+  /* ------------------------- LOAD LIST THREAD ------------------------- */
+  const refreshThreads = useCallback(async () => {
+    try {
+      const res = await client.threads.search({ limit: 20 });
+      const mapped: ThreadItem[] = (res as any[])
+        .map((t) => {
+          const raw =
+            t.metadata?.title ||
+            t.values?.title ||
+            t.values?.messages?.[0]?.content ||
+            "";
+          const title =
+            typeof raw === "string" && raw.trim()
+              ? raw.trim().slice(0, 40)
+              : t.thread_id.slice(0, 8);
+          return { thread_id: t.thread_id, title, updated_at: t.updated_at };
+        })
+        .sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""));
+      setThreads(mapped);
+    } catch (e) {
+      console.error("Gagal load threads:", e);
+    }
+  }, []);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    refreshThreads();
+  }, [refreshThreads]);
 
+  /* ------------------------- AUTO SCROLL ------------------------- */
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, pendingApproval]);
+
+  /* ------------------------- EKSTRAK INTERRUPT AKTIF DARI STATE ------------------------- */
+  function extractPendingInterrupt(state: any): PendingApproval | null {
+    const direct = state?.interrupts;
+    if (Array.isArray(direct) && direct.length > 0) {
+      const val = direct[0]?.value ?? direct[0];
+      if (val && typeof val === "object") return val as PendingApproval;
+    }
+
+    const tasks = state?.tasks;
+    if (Array.isArray(tasks)) {
+      for (const task of tasks) {
+        const ints = task?.interrupts;
+        if (Array.isArray(ints) && ints.length > 0) {
+          const val = ints[0]?.value ?? ints[0];
+          if (val && typeof val === "object") return val as PendingApproval;
+        }
+      }
+    }
+    return null;
+  }
+
+  /* ------------------------- BUKA HISTORY THREAD ------------------------- */
+  const openThread = useCallback(
+    async (id: string) => {
+      if (!id) return;
+      setThreadId(id);
+      setLoadingHistory(true);
+      setMessages([]);
+      setPendingApproval(null);
+      router.replace(`/dashboard/chat?threadId=${id}`);
+
+      try {
+        const state = await client.threads.getState(id);
+        const rawMessages: any[] = (state?.values as any)?.messages ?? [];
+
+        const mapped: Msg[] = rawMessages
+          .filter((m) => m?.type === "human" || m?.type === "ai")
+          .map((m) => ({
+            role: m.type === "human" ? ("user" as const) : ("ai" as const),
+            content: extractText(m.content),
+          }))
+          .filter((m) => m.content.trim().length > 0);
+
+        setMessages(mapped);
+        setPendingApproval(extractPendingInterrupt(state));
+      } catch (e) {
+        console.error("Gagal membuka history:", e);
+        setMessages([{ role: "ai", content: "Gagal memuat riwayat percakapan ini." }]);
+      } finally {
+        setLoadingHistory(false);
+      }
+    },
+    [router]
+  );
+
+   useEffect(() => {
+    if (!urlThreadId) return;
+    // Jangan buka ulang thread yang baru saja dibuat/dipilih (cegah race saat streaming)
+    if (urlThreadId === threadId || sendingRef.current) return;
+    openThread(urlThreadId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlThreadId]);
+
+  /* ------------------------- NEW CHAT ------------------------- */
   async function newChat() {
     setThreadId(null);
     setMessages([]);
+    setInput("");
+    setPendingApproval(null);
+    router.replace("/dashboard/chat");
   }
 
-  async function openThread(id: string) {
-    setThreadId(id);
-    setMessages([]);
-    // ambil histori state thread (opsional, bisa pakai client.threads.getHistory)
+  /* =========================================================================
+     [7] BACA STREAM
+     ========================================================================= */
+  async function consumeStream(stream: AsyncIterable<any>) {
+    let aiText = "";
+
+    for await (const chunk of stream) {
+      if (chunk.event === "messages/partial" || chunk.event === "messages") {
+        const content = (chunk.data as any)?.[0]?.content;
+        const textPart = extractText(content);
+        if (textPart) {
+          aiText = textPart;
+          setMessages((m) => {
+            const copy = [...m];
+            const last = copy[copy.length - 1];
+            if (last?.role === "ai") {
+              copy[copy.length - 1] = { role: "ai", content: aiText };
+            } else {
+              copy.push({ role: "ai", content: aiText });
+            }
+            return copy;
+          });
+        }
+      }
+
+      if (chunk.event === "updates" && !resolvingApprovalRef.current) {
+        const payload = extractInterruptFromUpdate(chunk.data);
+        if (payload) setPendingApproval(payload);
+      }
+
+      if (chunk.event === "error") {
+        const msg =
+          typeof chunk.data === "string"
+            ? chunk.data
+            : chunk.data?.message ?? JSON.stringify(chunk.data);
+        console.error("Stream error:", chunk.data);
+        setMessages((m) => [
+          ...m,
+          { role: "ai", content: `⚠️ AI berhenti karena error: ${msg}` },
+        ]);
+      }
+    }
+
+    return { aiText };
   }
 
-  async function send() {
-    const text = input.trim();
-    if (!text || loading) return;
+  /* =========================================================================
+     [8] KIRIM PESAN
+     ========================================================================= */
+  async function send(textOverride?: string) {
+    const text = (textOverride ?? input).trim();
+    if (!text || loading || sendingRef.current) return;
+
+    sendingRef.current = true;
     setInput("");
     setMessages((m) => [...m, { role: "user", content: text }]);
     setLoading(true);
 
     try {
       let tid = threadId;
+
       if (!tid) {
         const t = await client.threads.create();
         tid = t.thread_id;
         setThreadId(tid);
+        router.replace(`/dashboard/chat?threadId=${tid}`);
+
+        setThreads((prev) => [
+          {
+            thread_id: tid!,
+            title: text.slice(0, 40),
+            updated_at: new Date().toISOString(),
+          },
+          ...prev,
+        ]);
       }
 
-      let aiText = "";
       const stream = client.runs.stream(tid, "agent", {
         input: { messages: [{ role: "user", content: text }] },
-        streamMode: "messages",
+        streamMode: ["messages", "updates"],
       });
 
-      for await (const chunk of stream) {
-        if (chunk.event === "messages/partial") {
-          const content = (chunk.data as any)?.[0]?.content;
-          if (typeof content === "string") {
-            aiText = content;
-            setMessages((m) => {
-              const copy = [...m];
-              const last = copy[copy.length - 1];
-              if (last?.role === "ai") copy[copy.length - 1] = { role: "ai", content: aiText };
-              else copy.push({ role: "ai", content: aiText });
-              return copy;
-            });
-          }
-        }
+      await consumeStream(stream);
+
+      // [FIX INTERRUPT] Setelah stream selesai, cek state thread:
+      // pastikan interrupt yang menggantung tetap terbaca tanpa perlu refresh page.
+      try {
+        const state = await client.threads.getState(tid);
+        const pending = extractPendingInterrupt(state);
+        if (pending) setPendingApproval(pending);
+      } catch (e) {
+        console.error("Gagal cek state setelah send:", e);
       }
+
+      refreshThreads();
     } catch (e: any) {
-      setMessages((m) => [...m, { role: "ai", content: `Error: ${e?.message}` }]);
+      setMessages((m) => [
+        ...m,
+        { role: "ai", content: `Error: ${e?.message ?? "gagal terhubung"}` },
+      ]);
     } finally {
+      sendingRef.current = false;
       setLoading(false);
     }
   }
 
+  /* =========================================================================
+     [9] RESUME APPROVAL
+     ========================================================================= */
+  async function resumeApproval(decision: "approved" | "rejected") {
+    if (!threadId || sendingRef.current || loading) return;
+
+    sendingRef.current = true;
+    resolvingApprovalRef.current = true;
+    setLoading(true);
+
+    setMessages((m) => [
+      ...m,
+      { role: "user", content: decision === "approved" ? "Approved" : "Rejected" },
+    ]);
+    setPendingApproval(null);
+
+    try {
+      const stream = client.runs.stream(threadId, "agent", {
+        command: { resume: decision },
+        streamMode: ["messages", "updates"],
+      });
+
+      await consumeStream(stream);
+
+      // [FIX INTERRUPT] Cek apakah masih ada interrupt berikutnya (misal approval bertahap).
+      // Kalau tidak ada, set null sehingga kartu approval hilang.
+      try {
+        const state = await client.threads.getState(threadId);
+        const pending = extractPendingInterrupt(state);
+        setPendingApproval(pending);
+      } catch (e) {
+        console.error("Gagal cek state setelah resume:", e);
+        setPendingApproval(null);
+      }
+
+      refreshThreads();
+    } catch (e: any) {
+      setMessages((m) => [
+        ...m,
+        { role: "ai", content: `Error resume approval: ${e?.message ?? e}` },
+      ]);
+    } finally {
+      resolvingApprovalRef.current = false;
+      sendingRef.current = false;
+      setLoading(false);
+    }
+  }
+
+  /* =========================================================================
+     [10] AUTO-SEND DARI ?q= / QUICK ASK DASHBOARD
+     ========================================================================= */
+   useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (loading || sendingRef.current) return;
+
+    const quickFromStorage = sessionStorage.getItem("vornet_quick_ask");
+    const q = quickFromStorage || urlQuery;
+    if (!q) return;
+
+    if (lastAutoSentQuery.current === q) return;
+    lastAutoSentQuery.current = q;
+
+    if (quickFromStorage) sessionStorage.removeItem("vornet_quick_ask");
+
+    // JANGAN router.replace di sini — send() sudah otomatis update URL ke ?threadId=<id>
+    // setelah thread baru dibuat. Kalau di-replace di sini, URL jadi polos sebelum
+    // threadId ter-set → thread hilang saat refresh & memicu race dengan openThread().
+    send(q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlQuery]);
+
+  /* =========================================================================
+     [11] TAMPILAN UI — FIX SCROLL LAYOUT
+     ========================================================================= */
   return (
-    <div className="flex h-screen">
-      {/* Sidebar */}
-      <aside className="flex w-60 flex-col border-r border-neutral-200 bg-white p-3">
-        <div className="mb-4 flex items-center gap-2">
-          <span className="text-lg font-bold text-red-600">✱ Vornet</span>
+    <div className="flex h-[calc(100vh-4rem)] w-full min-h-0 overflow-hidden">
+      {/* ================= SIDEBAR KIRI ================= */}
+      <aside className="flex h-full w-60 shrink-0 flex-col overflow-hidden border-r border-neutral-200 bg-white p-3">
+        
+        <div className="mb-4 flex shrink-0 items-center gap-2">
+          <img
+            src="/vornet-logo.webp"
+            alt="Vornet" 
+            className="h-20 w-auto mix-blend-multiply"
+          />
         </div>
+
         <button
           onClick={newChat}
-          className="mb-4 w-full rounded-full border border-neutral-300 py-1.5 text-xs font-medium hover:bg-neutral-50"
+          className="mb-4 w-full shrink-0 rounded-full border border-neutral-300 py-1.5 text-xs font-medium hover:bg-neutral-50"
         >
           New Chat
         </button>
-        <div className="flex-1 space-y-1 overflow-auto text-sm">
+
+        <div className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain text-sm">
           {threads.map((t) => (
             <button
               key={t.thread_id}
@@ -125,8 +421,11 @@ const mapped = (res as any[])
             </button>
           ))}
         </div>
-        <div className="mt-4 flex items-center gap-2 border-t border-neutral-200 pt-3 text-xs">
-          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-neutral-200">👤</div>
+
+        <div className="mt-4 flex shrink-0 items-center gap-2 border-t border-neutral-200 pt-3 text-xs">
+          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-neutral-200">
+            👤
+          </div>
           <div>
             <p className="font-semibold">AXVMC</p>
             <p className="text-neutral-400">Admin Vornet</p>
@@ -134,13 +433,16 @@ const mapped = (res as any[])
         </div>
       </aside>
 
-      {/* Main */}
-      <main className="flex flex-1 flex-col bg-white">
-        {messages.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-4">
+      {/* ================= AREA CHAT UTAMA ================= */}
+      <main className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-white">
+        {messages.length === 0 && !loadingHistory && !pendingApproval && !loading ? (
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 p-6">
             <h1 className="text-2xl font-semibold text-neutral-700">Selamat Datang</h1>
             <form
-              onSubmit={(e) => { e.preventDefault(); send(); }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                send();
+              }}
               className="flex w-full max-w-xl items-center gap-2 rounded-full border border-neutral-300 px-4 py-2"
             >
               <input
@@ -160,25 +462,82 @@ const mapped = (res as any[])
           </div>
         ) : (
           <>
-<div className="flex flex-1 flex-col gap-3 overflow-auto p-6">
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-6">
+              {loadingHistory && (
+                <p className="text-xs text-neutral-400">Memuat riwayat chat...</p>
+              )}
+
+{/*bubble chat render*/}
               {messages.map((m, i) => (
                 <div
                   key={i}
                   className={
                     m.role === "user"
-                      ? "ml-auto max-w-lg rounded-2xl bg-neutral-100 px-4 py-2 text-sm"
-                      : "mr-auto max-w-2xl whitespace-pre-wrap text-sm text-neutral-800"
+                      ? "ml-auto max-w-lg whitespace-pre-wrap rounded-2xl bg-neutral-100 px-4 py-2 text-sm"
+                      : "mr-auto max-w-2xl text-sm text-neutral-800"
                   }
                 >
-                  {m.content}
+                  {m.role === "user" ? m.content : <Markdown>{m.content}</Markdown>}
                 </div>
               ))}
-              {loading && <p className="text-xs text-neutral-400">AI sedang berpikir...</p>}
+
+              {pendingApproval && (
+                <div className="mx-auto my-3 w-full max-w-2xl rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm">
+                  <div className="mb-2 font-semibold text-amber-800">
+                    ⏸ Approval Required{" "}
+                    {pendingApproval.type ? `(${pendingApproval.type})` : ""}
+                  </div>
+                  {pendingApproval.device_id && (
+                    <p className="text-xs text-neutral-700">
+                      Device: <b>{pendingApproval.device_id}</b>
+                    </p>
+                  )}
+                  {pendingApproval.reason && (
+                    <p className="text-xs text-neutral-700">
+                      Alasan: {pendingApproval.reason}
+                    </p>
+                  )}
+                  {pendingApproval.diff && (
+                    <pre className="mt-2 max-h-60 overflow-auto rounded border border-amber-200 bg-white p-2 text-[11px] leading-relaxed">
+{pendingApproval.diff}
+                    </pre>
+                  )}
+                  {pendingApproval.question && (
+                    <p className="mt-2 text-xs font-medium text-amber-900">
+                      {pendingApproval.question}
+                    </p>
+                  )}
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      onClick={() => resumeApproval("approved")}
+                      disabled={loading}
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      onClick={() => resumeApproval("rejected")}
+                      disabled={loading}
+                      className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {loading && (
+                <p className="text-xs text-neutral-400">AI sedang berpikir...</p>
+              )}
               <div ref={bottomRef} />
             </div>
+
             <form
-              onSubmit={(e) => { e.preventDefault(); send(); }}
-              className="border-t border-neutral-200 p-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                send();
+              }}
+              className="shrink-0 border-t border-neutral-200 p-3"
             >
               <div className="mx-auto flex max-w-3xl items-center gap-2 rounded-full border border-neutral-300 px-4 py-2">
                 <input

@@ -21,8 +21,12 @@ export function Sidebar() {
   return (
     <aside className="flex w-56 shrink-0 flex-col border-r border-neutral-200 bg-white">
       {/* Logo */}
-      <div className="flex h-14 items-center gap-2 px-4">
-        <span className="text-lg font-bold text-red-600">✱ Vornet</span>
+       <div className="flex h-14 items-center gap-2 px-4">
+        <img
+          src="/vornet-logo.webp"
+          alt="Vornet"
+          className="h-20 w-auto mix-blend-multiply"
+        />
       </div>
 
       {/* Menu utama */}

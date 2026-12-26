@@ -11,8 +11,14 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Vornet Agent",
-  description: "Vornet Agent — an agent built with langctl",
+  title: {
+    default: "Vornet",
+    template: "%s · Vornet",
+  },
+  description: "Agentic Network Operations Platform dengan AI Agent & Human-in-the-Loop.",
+  icons: {
+    icon: "/vornet-logo.webp",
+  },
 };
 
 export default function RootLayout({

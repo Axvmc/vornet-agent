@@ -1,0 +1,380 @@
+﻿"use client";
+import React, { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+
+const Terminal = dynamic(() => import("./XtermTerminal"), { ssr: false });
+
+type Device = {
+  id: string;
+  name: string;
+  ip: string;
+  vendor: string;
+  site: string;
+  status: string;
+  ssh_host?: string | null;
+  ssh_port?: number | null;
+  ssh_user?: string | null;
+  device_type?: string;
+};
+
+type InterfaceRow = {
+  id: number;
+  device_id: string;
+  device_name: string;
+  port: string;
+  status: string;
+  mode: string;
+  description: string;
+  rx_errors: number;
+  util: number;
+  speed: string;
+};
+
+export function DevicesClient() {
+  const router = useRouter();
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [interfaces, setInterfaces] = useState<InterfaceRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showAdd, setShowAdd] = useState(false);
+  const [sshDevice, setSshDevice] = useState<Device | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/devices", { cache: "no-store" });
+      const data = await res.json();
+      setDevices(data.devices ?? []);
+      setInterfaces(data.interfaces ?? []);
+    } catch (e) {
+      console.error("Load devices error:", e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  return (
+    <div className="p-6">
+      <div className="mb-4 flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-bold">Devices — Interfaces</h1>
+          <p className="text-xs text-neutral-500">
+            Daftar interface perangkat jaringan · data live dari Neon API
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={load}
+            className="rounded-full border px-3 py-1.5 text-xs hover:bg-neutral-50"
+          >
+            Refresh
+          </button>
+          <button
+            onClick={() => setShowAdd(true)}
+            className="rounded-full bg-red-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+          >
+            + Tambah Perangkat
+          </button>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b bg-neutral-50 text-[10px] uppercase text-neutral-500">
+            <tr>
+              <th className="px-3 py-2">Device</th>
+              <th className="px-3 py-2">Port</th>
+              <th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2">Mode</th>
+              <th className="px-3 py-2">Description</th>
+              <th className="px-3 py-2">RX Errors</th>
+              <th className="px-3 py-2">Util</th>
+              <th className="px-3 py-2">Speed</th>
+              <th className="px-3 py-2">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td colSpan={9} className="p-4 text-center text-neutral-400">
+                  Memuat...
+                </td>
+              </tr>
+            ) : interfaces.length === 0 ? (
+              <tr>
+                <td colSpan={9} className="p-4 text-center text-neutral-400">
+                  Belum ada interface. Tambah perangkat dulu.
+                </td>
+              </tr>
+            ) : (
+              interfaces.map((it) => {
+                const dev = devices.find((d) => d.id === it.device_id);
+                return (
+                  <tr key={it.id} className="border-b last:border-0 hover:bg-neutral-50">
+                    <td className="px-3 py-2 font-medium text-red-600">
+                      {it.device_name}
+                    </td>
+                    <td className="px-3 py-2 font-mono">{it.port}</td>
+                    <td className="px-3 py-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          it.status === "up"
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-rose-100 text-rose-700"
+                        }`}
+                      >
+                        {it.status}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] ${
+                          it.mode === "trunk"
+                            ? "bg-blue-100 text-blue-700"
+                            : "bg-neutral-100 text-neutral-700"
+                        }`}
+                      >
+                        {it.mode}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-neutral-600">
+                      {it.description || "-"}
+                    </td>
+                    <td className="px-3 py-2 font-mono">{it.rx_errors}</td>
+                    <td className="px-3 py-2 font-mono">{it.util}%</td>
+                    <td className="px-3 py-2 font-mono">{it.speed}</td>
+                    <td className="px-3 py-2">
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() =>
+                            router.push(
+                              `/dashboard/chat?q=${encodeURIComponent(
+                                `diagnose ${it.device_id}`
+                              )}`
+                            )
+                          }
+                          className="rounded-full border px-2.5 py-1 text-[11px] hover:bg-neutral-100"
+                        >
+                          Investigate
+                        </button>
+                        <button
+                          onClick={() => dev && setSshDevice(dev)}
+                          disabled={!dev}
+                          className="rounded-full border border-neutral-900 bg-neutral-900 px-2.5 py-1 text-[11px] text-white hover:bg-neutral-800 disabled:opacity-40"
+                        >
+                          SSH
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {showAdd && (
+        <AddDeviceModal
+          onClose={() => setShowAdd(false)}
+          onCreated={async () => {
+            setShowAdd(false);
+            await load();
+          }}
+        />
+      )}
+
+      {sshDevice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="flex h-[70vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b px-4 py-3">
+              <div>
+                <div className="text-sm font-bold">
+                  SSH Terminal — {sshDevice.name}
+                </div>
+                <div className="text-[11px] text-neutral-500">
+                  {sshDevice.ssh_host
+                    ? `SSH → ${sshDevice.ssh_user || "vornet"}@${sshDevice.ssh_host}:${sshDevice.ssh_port || 22}`
+                    : "Simulated CLI (no SSH host configured)"}
+                </div>
+              </div>
+              <button
+                onClick={() => setSshDevice(null)}
+                className="text-xs text-neutral-500 hover:text-black"
+              >
+                Close ✕
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 bg-black">
+              <Terminal deviceId={sshDevice.id} deviceName={sshDevice.name} />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AddDeviceModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: () => void;
+}) {
+  const [form, setForm] = useState({
+    name: "",
+    ip: "",
+    vendor: "mikrotik_routeros",
+    site: "HQ",
+    device_type: "router",
+    ssh_host: "",
+    ssh_port: 22,
+    ssh_user: "vornet",
+  });
+  const [err, setErr] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/devices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, ssh_port: Number(form.ssh_port) || 22 }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErr(data.error || "Gagal tambah perangkat");
+        return;
+      }
+      onCreated();
+    } catch (e: any) {
+      setErr(e?.message || "Network error");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <form onSubmit={submit} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+        <h2 className="mb-3 text-base font-bold">Tambah Perangkat</h2>
+
+        <div className="mb-2">
+          <label className="mb-1 block text-[11px] text-neutral-500">Name *</label>
+          <input
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            placeholder="router-cabang-03"
+            required
+            className="w-full rounded-lg border px-3 py-1.5 text-sm"
+          />
+        </div>
+
+        <div className="mb-2">
+          <label className="mb-1 block text-[11px] text-neutral-500">IP *</label>
+          <input
+            value={form.ip}
+            onChange={(e) => setForm({ ...form, ip: e.target.value })}
+            placeholder="10.30.0.1"
+            required
+            className="w-full rounded-lg border px-3 py-1.5 text-sm"
+          />
+        </div>
+
+        <div className="mb-2 grid grid-cols-2 gap-2">
+          <div>
+            <label className="mb-1 block text-[11px] text-neutral-500">Vendor</label>
+            <select
+              value={form.vendor}
+              onChange={(e) => setForm({ ...form, vendor: e.target.value })}
+              className="w-full rounded-lg border px-2 py-1.5 text-sm"
+            >
+              <option value="mikrotik_routeros">mikrotik_routeros</option>
+              <option value="cisco_ios">cisco_ios</option>
+              <option value="linux">linux</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] text-neutral-500">Type</label>
+            <select
+              value={form.device_type}
+              onChange={(e) => setForm({ ...form, device_type: e.target.value })}
+              className="w-full rounded-lg border px-2 py-1.5 text-sm"
+            >
+              <option value="router">router</option>
+              <option value="switch">switch</option>
+              <option value="ap">ap</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="mb-2 grid grid-cols-2 gap-2">
+          <div>
+            <label className="mb-1 block text-[11px] text-neutral-500">Site</label>
+            <input
+              value={form.site}
+              onChange={(e) => setForm({ ...form, site: e.target.value })}
+              className="w-full rounded-lg border px-3 py-1.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] text-neutral-500">SSH Port</label>
+            <input
+              type="number"
+              value={form.ssh_port}
+              onChange={(e) => setForm({ ...form, ssh_port: Number(e.target.value) })}
+              className="w-full rounded-lg border px-3 py-1.5 text-sm"
+            />
+          </div>
+        </div>
+
+        <div className="mb-2 grid grid-cols-2 gap-2">
+          <div>
+            <label className="mb-1 block text-[11px] text-neutral-500">SSH Host (opsional)</label>
+            <input
+              value={form.ssh_host}
+              onChange={(e) => setForm({ ...form, ssh_host: e.target.value })}
+              placeholder="192.168.56.101"
+              className="w-full rounded-lg border px-3 py-1.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] text-neutral-500">SSH User</label>
+            <input
+              value={form.ssh_user}
+              onChange={(e) => setForm({ ...form, ssh_user: e.target.value })}
+              className="w-full rounded-lg border px-3 py-1.5 text-sm"
+            />
+          </div>
+        </div>
+
+        <p className="mb-2 text-[10px] text-neutral-400">
+          Kosongkan SSH Host untuk simulasi.
+        </p>
+
+        {err && <p className="mb-2 text-xs text-rose-600">{err}</p>}
+
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-full border px-3 py-1.5 text-xs">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={loading}
+            className="rounded-full bg-red-600 px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+          >
+            {loading ? "Menyimpan..." : "Simpan"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
