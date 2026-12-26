@@ -1,113 +1,184 @@
 "use client";
+// Wajib karena pakai hooks React (useState/useEffect) -> jalan di sisi browser.
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useEffect } from "react";
+// useState  -> nyimpen data dinamis (summary, loading, input)
+// useEffect -> jalanin kode sekali waktu komponen pertama kali tampil
+// (useRef & useCallback sudah tidak dibutuhkan karena fitur auto-scroll chat dihapus)
+
 import { Client } from "@langchain/langgraph-sdk";
+// SDK resmi LangGraph -> buat ngobrol sama backend AI
 
-type Msg = { role: "user" | "ai"; content: string };
+import { useRouter } from "next/navigation";
+// useRouter -> buat pindah halaman (ke /dashboard/chat)
 
-export function ChatPanel() {
-  const [messages, setMessages] = useState<Msg[]>([]);
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [threadId, setThreadId] = useState<string | null>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
-
+/* =========================================================================
+   [1] KONFIGURASI URL API (lewat proxy Next.js)
+   ========================================================================= */
 const apiUrl =
   typeof window !== "undefined"
     ? `${window.location.origin}${process.env.NEXT_PUBLIC_API_URL ?? "/api"}`
     : "http://localhost:3000/api";
+// Kenapa pakai window.location.origin + "/api"?
+// -> Biar browser manggil proxy Next.js (bukan langsung ke 127.0.0.1:2024).
+// -> Aman dari CORS, dan API key tetap di server.
 
 const client = new Client({ apiUrl });
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+/* =========================================================================
+   [2] HELPER: NYERAGAMKAN ISI PESAN AI JADI STRING
+   ========================================================================= */
+function extractText(content: unknown): string {
+  // Pesan dari backend kadang:
+  //  - string biasa: "Halo"
+  //  - array block: [{ type:"text", text:"..." }]
+  //  - object lain
+  // Fungsi ini nyederhanain semua jadi string biasa buat ditampilkan.
 
-  async function send() {
-    const text = input.trim();
-    if (!text || loading) return;
-    setInput("");
-    setMessages((m) => [...m, { role: "user", content: text }]);
-    setLoading(true);
+  if (typeof content === "string") return content;
 
-    try {
-      let tid = threadId;
-      if (!tid) {
-        const thread = await client.threads.create();
-        tid = thread.thread_id;
-        setThreadId(tid);
-      }
-
-      let aiText = "";
-      const stream = client.runs.stream(tid, "agent", {
-        input: { messages: [{ role: "user", content: text }] },
-        streamMode: "messages",
-      });
-
-      for await (const chunk of stream) {
-        if (chunk.event === "messages/partial") {
-          const content = (chunk.data as any)?.[0]?.content;
-          if (typeof content === "string") {
-            aiText = content;
-            setMessages((m) => {
-              const copy = [...m];
-              const last = copy[copy.length - 1];
-              if (last?.role === "ai") {
-                copy[copy.length - 1] = { role: "ai", content: aiText };
-              } else {
-                copy.push({ role: "ai", content: aiText });
-              }
-              return copy;
-            });
-          }
-        }
-      }
-    } catch (e: any) {
-      setMessages((m) => [
-        ...m,
-        { role: "ai", content: `Error: ${e?.message ?? "gagal terhubung"}` },
-      ]);
-    } finally {
-      setLoading(false);
-    }
+  if (Array.isArray(content)) {
+    return content
+      .map((c: any) =>
+        typeof c === "string" ? c : c?.text ?? c?.content ?? ""
+      )
+      .join("");
   }
 
+  if (content == null) return "";
+  return JSON.stringify(content);
+}
+
+/* =========================================================================
+   [3] KOMPONEN UTAMA: KARTU RINGKASAN AI DI DASHBOARD
+   ========================================================================= */
+export function ChatPanel() {
+  const router = useRouter();
+  // Dipakai buat pindah halaman ke /dashboard/chat
+
+  /* ------------------------- STATE REAKTIF ------------------------- */
+  const [summary, setSummary] = useState<string>("");
+  // Teks ringkasan AI yang ditampilkan di kartu (dari pesan AI terakhir)
+
+  const [latestThreadId, setLatestThreadId] = useState<string | null>(null);
+  // ID thread terakhir, dipakai buat tombol "Lanjutkan Analisis"
+
+  const [loadingSummary, setLoadingSummary] = useState(true);
+  // Status loading waktu ngambil ringkasan dari backend
+
+  const [input, setInput] = useState("");
+  // Isi kotak input cepat di bawah kartu
+
+  /* =========================================================================
+     [4] AMBIL RINGKASAN DARI THREAD TERAKHIR (sekali waktu komponen mount)
+     ========================================================================= */
+  useEffect(() => {
+    async function loadSummary() {
+      try {
+        // (a) Cari 1 thread yang paling terakhir diupdate
+        const threads = await client.threads.search({ limit: 1 });
+        if (!threads || threads.length === 0) {
+          // Kalau belum pernah ada chat sama sekali -> biarin kosong
+          setLoadingSummary(false);
+          return;
+        }
+
+        const t = threads[0] as any;
+        setLatestThreadId(t.thread_id);
+
+        // (b) Ambil state (pesan-pesan) dari thread tersebut
+        const state = await client.threads.getState(t.thread_id);
+        const allMessages: any[] = (state?.values as any)?.messages ?? [];
+
+        // (c) Ambil pesan AI yang PALING TERAKHIR
+        //     (dibalik dulu biar bisa pakai .find dari akhir)
+        const lastAi = [...allMessages]
+          .reverse()
+          .find((m) => m?.type === "ai");
+
+        if (lastAi) {
+          const text = extractText(lastAi.content).trim();
+          // Potong kalau kepanjangan biar muat di kartu
+          setSummary(text.length > 240 ? text.slice(0, 240) + "…" : text);
+        }
+      } catch (e) {
+        // Kalau backend lagi mati / error -> silent aja (biar UI nggak crash)
+        console.error("Gagal memuat ringkasan AI:", e);
+      } finally {
+        setLoadingSummary(false);
+      }
+    }
+
+    loadSummary();
+  }, []);
+  // Dependency array kosong = jalan SEKALI saat komponen pertama muncul
+
+  /* =========================================================================
+     [5] QUICK ASK: KIRIM PERTANYAAN CEPAT -> LANGSUNG KE HALAMAN CHAT
+     ========================================================================= */
+  function handleQuickAsk(e: React.FormEvent) {
+    e.preventDefault();
+    const q = input.trim();
+    if (!q) return;
+
+    // Redirect ke /dashboard/chat?q=<teks>
+    // Di VornetChat nanti kita auto-kirim pertanyaan ini.
+    router.push(`/dashboard/chat?q=${encodeURIComponent(q)}`);
+  }
+
+  /* =========================================================================
+     [6] TOMBOL "LANJUTKAN ANALISIS" -> BUKA THREAD TERAKHIR DI HALAMAN CHAT
+     ========================================================================= */
+  function openLatestThread() {
+    if (!latestThreadId) return;
+    router.push(`/dashboard/chat?threadId=${latestThreadId}`);
+  }
+
+  /* =========================================================================
+     [7] TAMPILAN UI (kartu ringkasan + quick input)
+     ========================================================================= */
   return (
     <div className="flex h-80 flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white">
+
+      {/* --- Header kartu --- */}
       <div className="flex items-center gap-2 border-b border-neutral-200 px-4 py-3">
         <span className="text-sm font-bold text-red-600">✱ Vornet</span>
         <span className="text-[10px] text-neutral-400">AI</span>
       </div>
 
-      <div className="flex-1 space-y-3 overflow-auto p-3 text-sm">
-        {messages.length === 0 && (
+      {/* --- Isi ringkasan --- */}
+      <div className="flex-1 overflow-auto p-3 text-sm">
+        {loadingSummary ? (
+          // State 1: masih loading ngambil ringkasan
+          <p className="text-xs text-neutral-400">Memuat ringkasan AI...</p>
+        ) : summary ? (
+          // State 2: ada ringkasan
+          <>
+            <p className="whitespace-pre-wrap text-xs leading-relaxed text-neutral-700">
+              {summary}
+            </p>
+
+            {latestThreadId && (
+              // Tombol buat lanjut ngobrol di halaman chat penuh
+              <button
+                onClick={openLatestThread}
+                className="mt-2 text-[11px] font-semibold text-red-600 hover:underline"
+              >
+                Lanjutkan Analisis →
+              </button>
+            )}
+          </>
+        ) : (
+          // State 3: belum pernah ada chat
           <p className="text-xs text-neutral-400">
             Halo! Tanyakan kondisi jaringan di sini.
           </p>
         )}
-        {messages.map((m, i) => (
-          <div
-            key={i}
-            className={
-              m.role === "user"
-                ? "ml-6 rounded-lg bg-neutral-100 px-3 py-2 text-right"
-                : "mr-6 whitespace-pre-wrap rounded-lg bg-red-50 px-3 py-2 text-neutral-800"
-            }
-          >
-            {m.content}
-          </div>
-        ))}
-        {loading && (
-          <p className="text-xs text-neutral-400">AI sedang berpikir...</p>
-        )}
-        <div ref={bottomRef} />
       </div>
 
+      {/* --- Input pertanyaan cepat --- */}
       <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          send();
-        }}
+        onSubmit={handleQuickAsk}
         className="border-t border-neutral-200 p-2"
       >
         <div className="flex items-center gap-2 rounded-full border border-neutral-200 px-3 py-1.5">
@@ -119,8 +190,7 @@ const client = new Client({ apiUrl });
           />
           <button
             type="submit"
-            disabled={loading}
-            className="rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white disabled:opacity-40"
+            className="rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white"
           >
             ➤
           </button>
