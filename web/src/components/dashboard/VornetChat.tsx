@@ -4,6 +4,7 @@
 /* =========================================================================
    [1] IMPORT LIBRARY & HOOK
    ========================================================================= */
+import { ApprovalCard } from "./ApprovalCard";
 import { Markdown } from "./Markdown";
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { Client } from "@langchain/langgraph-sdk";
@@ -388,7 +389,7 @@ export function VornetChat() {
   /* =========================================================================
      [11] TAMPILAN UI — FIX SCROLL LAYOUT
      ========================================================================= */
-  return (
+   return (
     <div className="flex h-[calc(100vh-4rem)] w-full min-h-0 overflow-hidden">
       {/* ================= SIDEBAR KIRI ================= */}
       <aside className="flex h-full w-60 shrink-0 flex-col overflow-hidden border-r border-neutral-200 bg-white p-3">
@@ -482,48 +483,12 @@ export function VornetChat() {
               ))}
 
               {pendingApproval && (
-                <div className="mx-auto my-3 w-full max-w-2xl rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm">
-                  <div className="mb-2 font-semibold text-amber-800">
-                    ⏸ Approval Required{" "}
-                    {pendingApproval.type ? `(${pendingApproval.type})` : ""}
-                  </div>
-                  {pendingApproval.device_id && (
-                    <p className="text-xs text-neutral-700">
-                      Device: <b>{pendingApproval.device_id}</b>
-                    </p>
-                  )}
-                  {pendingApproval.reason && (
-                    <p className="text-xs text-neutral-700">
-                      Alasan: {pendingApproval.reason}
-                    </p>
-                  )}
-                  {pendingApproval.diff && (
-                    <pre className="mt-2 max-h-60 overflow-auto rounded border border-amber-200 bg-white p-2 text-[11px] leading-relaxed">
-{pendingApproval.diff}
-                    </pre>
-                  )}
-                  {pendingApproval.question && (
-                    <p className="mt-2 text-xs font-medium text-amber-900">
-                      {pendingApproval.question}
-                    </p>
-                  )}
-                  <div className="mt-3 flex gap-2">
-                    <button
-                      onClick={() => resumeApproval("approved")}
-                      disabled={loading}
-                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
-                    >
-                      Approve
-                    </button>
-                    <button
-                      onClick={() => resumeApproval("rejected")}
-                      disabled={loading}
-                      className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
-                    >
-                      Reject
-                    </button>
-                  </div>
-                </div>
+                <ApprovalCard
+                  approval={pendingApproval}
+                  loading={loading}
+                  onApprove={() => resumeApproval("approved")}
+                  onReject={() => resumeApproval("rejected")}
+                />
               )}
 
               {loading && (
