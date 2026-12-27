@@ -1,4 +1,6 @@
-﻿"use client";
+"use client";
+import { SshRegisterModal, RegisterableDevice } from "./SshRegisterModal";
+import { KeyRound, ShieldCheck, ShieldAlert } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -15,6 +17,9 @@ type Device = {
   ssh_host?: string | null;
   ssh_port?: number | null;
   ssh_user?: string | null;
+  ssh_registered?: boolean | null;
+  ssh_registered_at?: string | null;
+  ssh_last_test_ok?: boolean | null;
   device_type?: string;
 };
 
@@ -38,6 +43,7 @@ export function DevicesClient() {
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [sshDevice, setSshDevice] = useState<Device | null>(null);
+  const [registeringDevice, setRegisteringDevice] = useState<RegisterableDevice | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -73,11 +79,22 @@ export function DevicesClient() {
         return;
       }
       await load();
-    } catch (e: any) {
-      alert(e?.message || "Network error");
+    } catch (e: unknown) {
+      alert(e instanceof Error ? e.message : "Network error");
     } finally {
       setDeletingId(null);
     }
+  }
+
+  async function unregisterSsh(dev: Device) {
+    const ok = window.confirm(
+      `Unregister SSH untuk "${dev.name}"?\n\nKredensial SSH akan dihapus dan AI Agent tidak bisa akses device sampai di-register ulang.`
+    );
+    if (!ok) return;
+    try {
+      const res = await fetch(`/api/devices/${dev.id}/ssh/unregister`, { method: "POST" });
+      if (res.ok) await load();
+    } catch {}
   }
 
   return (
@@ -112,6 +129,7 @@ export function DevicesClient() {
               <th className="px-3 py-2">Device</th>
               <th className="px-3 py-2">Port</th>
               <th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2">SSH</th>
               <th className="px-3 py-2">Mode</th>
               <th className="px-3 py-2">Description</th>
               <th className="px-3 py-2">RX Errors</th>
@@ -123,13 +141,13 @@ export function DevicesClient() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={9} className="p-4 text-center text-neutral-400">
+                <td colSpan={10} className="p-4 text-center text-neutral-400">
                   Memuat...
                 </td>
               </tr>
             ) : interfaces.length === 0 ? (
               <tr>
-                <td colSpan={9} className="p-4 text-center text-neutral-400">
+                <td colSpan={10} className="p-4 text-center text-neutral-400">
                   Belum ada interface. Tambah perangkat dulu.
                 </td>
               </tr>
@@ -137,6 +155,7 @@ export function DevicesClient() {
               interfaces.map((it) => {
                 const dev = devices.find((d) => d.id === it.device_id);
                 const isDeleting = deletingId === it.device_id;
+                const sshReg = !!dev?.ssh_registered;
                 return (
                   <tr key={it.id} className="border-b last:border-0 hover:bg-neutral-50">
                     <td className="px-3 py-2 font-medium text-red-600">
@@ -153,6 +172,25 @@ export function DevicesClient() {
                       >
                         {it.status}
                       </span>
+                    </td>
+                    <td className="px-3 py-2">
+                      {sshReg ? (
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"
+                          title={dev?.ssh_registered_at ? `Registered at ${new Date(dev.ssh_registered_at).toLocaleString("id-ID")}` : "SSH registered"}
+                        >
+                          <ShieldCheck className="h-3 w-3" />
+                          SSH ✓
+                        </span>
+                      ) : (
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-semibold text-neutral-500"
+                          title="Belum ada akses SSH — AI Agent tidak bisa menjalankan perintah di device ini"
+                        >
+                          <ShieldAlert className="h-3 w-3" />
+                          No SSH
+                        </span>
+                      )}
                     </td>
                     <td className="px-3 py-2">
                       <span
@@ -186,12 +224,43 @@ export function DevicesClient() {
                           Investigate
                         </button>
                         <button
-                          onClick={() => dev && setSshDevice(dev)}
+                          onClick={() => {
+                            if (!dev) return;
+                            if (sshReg) {
+                              setSshDevice(dev);
+                            } else {
+                              setRegisteringDevice({
+                                id: dev.id,
+                                name: dev.name,
+                                ip: dev.ip,
+                                vendor: dev.vendor,
+                                ssh_host: dev.ssh_host,
+                                ssh_port: dev.ssh_port,
+                                ssh_user: dev.ssh_user,
+                                ssh_registered: dev.ssh_registered,
+                              });
+                            }
+                          }}
                           disabled={!dev}
-                          className="rounded-full border border-neutral-900 bg-neutral-900 px-2.5 py-1 text-[11px] text-white hover:bg-neutral-800 disabled:opacity-40"
+                          className={`rounded-full px-2.5 py-1 text-[11px] disabled:opacity-40 ${
+                            sshReg
+                              ? "border border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-800"
+                              : "border border-blue-600 bg-blue-600 text-white hover:bg-blue-700"
+                          }`}
+                          title={sshReg ? "Buka terminal SSH" : "Register SSH ke device ini"}
                         >
-                          SSH
+                          <KeyRound className="mr-1 inline h-3 w-3" />
+                          {sshReg ? "SSH" : "Register SSH"}
                         </button>
+                        {sshReg && (
+                          <button
+                            onClick={() => unregisterSsh(dev!)}
+                            className="rounded-full border border-neutral-200 px-2.5 py-1 text-[11px] text-neutral-500 hover:bg-neutral-50"
+                            title="Unregister SSH (hapus kredensial)"
+                          >
+                            Unreg
+                          </button>
+                        )}
                         <button
                           onClick={() => dev && deleteDevice(dev.id, dev.name)}
                           disabled={!dev || isDeleting}
@@ -215,6 +284,16 @@ export function DevicesClient() {
           onClose={() => setShowAdd(false)}
           onCreated={async () => {
             setShowAdd(false);
+            await load();
+          }}
+        />
+      )}
+
+      {registeringDevice && (
+        <SshRegisterModal
+          device={registeringDevice}
+          onClose={() => setRegisteringDevice(null)}
+          onRegistered={async () => {
             await load();
           }}
         />
@@ -264,9 +343,6 @@ function AddDeviceModal({
     vendor: "mikrotik_routeros",
     site: "HQ",
     device_type: "router",
-    ssh_host: "",
-    ssh_port: 22,
-    ssh_user: "vornet",
   });
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -279,7 +355,7 @@ function AddDeviceModal({
       const res = await fetch("/api/devices", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, ssh_port: Number(form.ssh_port) || 22 }),
+        body: JSON.stringify(form),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -287,8 +363,8 @@ function AddDeviceModal({
         return;
       }
       onCreated();
-    } catch (e: any) {
-      setErr(e?.message || "Network error");
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : "Network error");
     } finally {
       setLoading(false);
     }
@@ -298,6 +374,10 @@ function AddDeviceModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <form onSubmit={submit} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
         <h2 className="mb-3 text-base font-bold">Tambah Perangkat</h2>
+        <p className="mb-3 text-[11px] text-neutral-500">
+          Cukup isi metadata device. Setelah tersimpan, klik <strong>Register SSH</strong> di baris
+          device untuk memverifikasi kredensial SSH.
+        </p>
 
         <div className="mb-2">
           <label className="mb-1 block text-[11px] text-neutral-500">Name *</label>
@@ -315,7 +395,7 @@ function AddDeviceModal({
           <input
             value={form.ip}
             onChange={(e) => setForm({ ...form, ip: e.target.value })}
-            placeholder="10.30.0.1"
+            placeholder="192.168.88.1"
             required
             className="w-full rounded-lg border px-3 py-1.5 text-sm"
           />
@@ -348,49 +428,14 @@ function AddDeviceModal({
           </div>
         </div>
 
-        <div className="mb-2 grid grid-cols-2 gap-2">
-          <div>
-            <label className="mb-1 block text-[11px] text-neutral-500">Site</label>
-            <input
-              value={form.site}
-              onChange={(e) => setForm({ ...form, site: e.target.value })}
-              className="w-full rounded-lg border px-3 py-1.5 text-sm"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] text-neutral-500">SSH Port</label>
-            <input
-              type="number"
-              value={form.ssh_port}
-              onChange={(e) => setForm({ ...form, ssh_port: Number(e.target.value) })}
-              className="w-full rounded-lg border px-3 py-1.5 text-sm"
-            />
-          </div>
+        <div className="mb-2">
+          <label className="mb-1 block text-[11px] text-neutral-500">Site</label>
+          <input
+            value={form.site}
+            onChange={(e) => setForm({ ...form, site: e.target.value })}
+            className="w-full rounded-lg border px-3 py-1.5 text-sm"
+          />
         </div>
-
-        <div className="mb-2 grid grid-cols-2 gap-2">
-          <div>
-            <label className="mb-1 block text-[11px] text-neutral-500">SSH Host (opsional)</label>
-            <input
-              value={form.ssh_host}
-              onChange={(e) => setForm({ ...form, ssh_host: e.target.value })}
-              placeholder="192.168.56.101"
-              className="w-full rounded-lg border px-3 py-1.5 text-sm"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] text-neutral-500">SSH User</label>
-            <input
-              value={form.ssh_user}
-              onChange={(e) => setForm({ ...form, ssh_user: e.target.value })}
-              className="w-full rounded-lg border px-3 py-1.5 text-sm"
-            />
-          </div>
-        </div>
-
-        <p className="mb-2 text-[10px] text-neutral-400">
-          Kosongkan SSH Host untuk simulasi.
-        </p>
 
         {err && <p className="mb-2 text-xs text-rose-600">{err}</p>}
 

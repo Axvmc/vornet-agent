@@ -1,4 +1,6 @@
-﻿type Entry = { count: number; resetAt: number };
+﻿// lib/rate-limit.ts — in-memory rate limiter (per IP)
+
+type Entry = { count: number; resetAt: number };
 const buckets = new Map<string, Entry>();
 
 export function rateLimit(
@@ -17,6 +19,21 @@ export function rateLimit(
   }
   cur.count++;
   return { ok: true, remaining: opts.max - cur.count, resetIn: cur.resetAt - now };
+}
+
+/**
+ * Compat wrapper untuk route yang memakai API lama:
+ *   checkRateLimit(key, { limit, windowMs })  →  { allowed, resetAt }
+ */
+export function checkRateLimit(
+  key: string,
+  opts: { limit: number; windowMs: number }
+): { allowed: boolean; resetAt: number } {
+  const res = rateLimit(key, { max: opts.limit, windowMs: opts.windowMs });
+  return {
+    allowed: res.ok,
+    resetAt: Date.now() + res.resetIn,
+  };
 }
 
 export function getClientIp(req: Request): string {
