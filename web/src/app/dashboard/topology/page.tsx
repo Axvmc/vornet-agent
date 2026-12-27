@@ -2,50 +2,21 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
-type Node = {
-  id: string;
-  name: string;
-  ip: string;
-  vendor: string;
-  site: string;
-  status: string;
-  device_type: string;
-};
 type LinkRow = { source: string; target: string };
-type Pos = { x: number; y: number };
 
-const NODE_W = 180;
-const NODE_H = 88;
-const W = 1000;
-const H = 520;
-const STORAGE_KEY = "vornet_topology_positions_v1";
-
-// Hitung posisi default persis seperti layout gambar
-function computeDefaultPositions(list: Node[]): Record<string, Pos> {
-  const out: Record<string, Pos> = {};
-  if (list.length === 0) return out;
-
-  const hub = list.find((n) => n.name.toLowerCase().includes("core")) || list[0];
-  const others = list.filter((n) => n.id !== hub.id);
-
-  // Hub di atas tengah (sama seperti gambar)
-  out[hub.id] = { x: W / 2 - NODE_W / 2, y: 90 - NODE_H / 2 };
-
-  // Anak di bawah, spacing 260, center
-  const count = others.length;
-  const spacing = Math.min(260, (W - 200) / Math.max(1, count));
-  const totalW = spacing * (count - 1);
-  const startX = (W - totalW) / 2 - NODE_W / 2;
-
-  others.forEach((n, idx) => {
-    out[n.id] = {
-      x: startX + idx * spacing,
-      y: 360 - NODE_H / 2,
-    };
-  });
-
-  return out;
-}
+import {
+  NODE_W,
+  NODE_H,
+  TOPO_W as W,
+  TOPO_H as H,
+  computeDefaultPositions,
+  loadSavedPositions,
+  savePositions,
+  clearSavedPositions,
+  mergePositions,
+  type TopoNode as Node,
+  type Pos,
+} from "@/lib/topology-positions";
 
 export default function TopologyPage() {
   const [nodes, setNodes] = useState<Node[]>([]);
@@ -70,20 +41,7 @@ export default function TopologyPage() {
       setDefaultPositions(def);
 
       // 2. Ambil posisi tersimpan dari localStorage (hasil drag user)
-      let saved: Record<string, Pos> = {};
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) saved = JSON.parse(raw);
-      } catch {
-        saved = {};
-      }
-
-      // 3. Gabungkan: pakai saved kalau ada, kalau belum pakai default
-      const merged: Record<string, Pos> = {};
-      list.forEach((n) => {
-        merged[n.id] = saved[n.id] ?? def[n.id];
-      });
-      setPositions(merged);
+setPositions(mergePositions(list, loadSavedPositions()));
     } catch (e) {
       console.error("Load topology error:", e);
     } finally {
@@ -121,25 +79,17 @@ export default function TopologyPage() {
     setPositions((p) => ({ ...p, [dragging.current!]: { x, y } }));
   }
 
-  function onMouseUp() {
-    if (!dragging.current) return;
-    dragging.current = null;
-    // Simpan posisi ke localStorage setiap selesai drag
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(positions));
-    } catch {
-      // ignore
-    }
-  }
+function onMouseUp() {
+  if (!dragging.current) return;
+  dragging.current = null;
+  savePositions(positions);
+  window.dispatchEvent(new Event("vornet-topology-updated"));
+}
 
-  function resetPositions() {
-    setPositions(defaultPositions);
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // ignore
-    }
-  }
+function resetPositions() {
+  setPositions(defaultPositions);
+  clearSavedPositions();
+}
 
   function edgePath(a: Node, b: Node) {
     const pa = positions[a.id];
