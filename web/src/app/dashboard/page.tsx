@@ -1,6 +1,7 @@
 ﻿"use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { ChatPanel } from "@/components/dashboard/ChatPanel";
 
 type Summary = {
@@ -38,18 +39,32 @@ export default function OverviewPage() {
   const [alerts, setAlerts] = useState<AlertRow[]>([]);
   const [devices, setDevices] = useState<DeviceRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const seenIds = useRef<Set<string>>(new Set());
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const [s, a, d] = await Promise.all([
         fetch("/api/dashboard/summary", { cache: "no-store" }).then((r) => r.json()),
         fetch("/api/alerts?status=open", { cache: "no-store" }).then((r) => r.json()),
         fetch("/api/devices", { cache: "no-store" }).then((r) => r.json()),
       ]);
+
       if (s && !s.error) setSummary(s);
-      setAlerts(a?.alerts ?? []);
+
+      const nextAlerts: AlertRow[] = a?.alerts ?? [];
+      const fresh = nextAlerts.filter((x) => !seenIds.current.has(x.id));
+
+      if (seenIds.current.size > 0 && fresh.length > 0) {
+        fresh.forEach((x) =>
+          toast.warning(`Alert baru: ${severityLabel(x.level)} — ${x.title}`)
+        );
+      }
+      seenIds.current = new Set(nextAlerts.map((x) => x.id));
+
+      setAlerts(nextAlerts);
       setDevices(d?.devices ?? []);
+    } catch {
+      // diamkan
     } finally {
       setLoading(false);
     }
@@ -57,6 +72,8 @@ export default function OverviewPage() {
 
   useEffect(() => {
     load();
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
   }, [load]);
 
   const stats = [
