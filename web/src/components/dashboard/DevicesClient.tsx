@@ -38,6 +38,7 @@ export function DevicesClient() {
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [sshDevice, setSshDevice] = useState<Device | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -56,6 +57,28 @@ export function DevicesClient() {
   useEffect(() => {
     load();
   }, [load]);
+
+  async function deleteDevice(deviceId: string, deviceName: string) {
+    const confirmed = window.confirm(
+      `Hapus perangkat "${deviceName}"?\n\nSemua interface, config snapshot, alert, dan tiket terkait akan ikut terhapus. Tindakan ini tidak bisa dibatalkan.`
+    );
+    if (!confirmed) return;
+
+    setDeletingId(deviceId);
+    try {
+      const res = await fetch(`/api/devices/${deviceId}`, { method: "DELETE" });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        alert(j.error || "Gagal menghapus perangkat");
+        return;
+      }
+      await load();
+    } catch (e: any) {
+      alert(e?.message || "Network error");
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   return (
     <div className="p-6">
@@ -113,6 +136,7 @@ export function DevicesClient() {
             ) : (
               interfaces.map((it) => {
                 const dev = devices.find((d) => d.id === it.device_id);
+                const isDeleting = deletingId === it.device_id;
                 return (
                   <tr key={it.id} className="border-b last:border-0 hover:bg-neutral-50">
                     <td className="px-3 py-2 font-medium text-red-600">
@@ -148,7 +172,7 @@ export function DevicesClient() {
                     <td className="px-3 py-2 font-mono">{it.util}%</td>
                     <td className="px-3 py-2 font-mono">{it.speed}</td>
                     <td className="px-3 py-2">
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-1.5">
                         <button
                           onClick={() =>
                             router.push(
@@ -167,6 +191,14 @@ export function DevicesClient() {
                           className="rounded-full border border-neutral-900 bg-neutral-900 px-2.5 py-1 text-[11px] text-white hover:bg-neutral-800 disabled:opacity-40"
                         >
                           SSH
+                        </button>
+                        <button
+                          onClick={() => dev && deleteDevice(dev.id, dev.name)}
+                          disabled={!dev || isDeleting}
+                          className="rounded-full border border-rose-300 px-2.5 py-1 text-[11px] text-rose-600 hover:bg-rose-50 disabled:opacity-40"
+                          title="Hapus perangkat beserta interface & snapshot terkait"
+                        >
+                          {isDeleting ? "Menghapus..." : "Hapus"}
                         </button>
                       </div>
                     </td>
