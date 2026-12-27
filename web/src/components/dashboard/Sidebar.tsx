@@ -4,15 +4,21 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React from "react";
 import { Settings } from "lucide-react";
+import { TicketsClient } from "@/components/dashboard/TicketsClient";
 
 const MENU = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/dashboard/devices", label: "Devices" },
   { href: "/dashboard/topology", label: "Interface Topology" },
   { href: "/dashboard/chat", label: "Vornet AI" },
+  { href: "/dashboard/tickets", label: "Tickets" }, // <-- Tambahkan di sini
   { href: "/dashboard/audit", label: "Logs" },
   { href: "/dashboard/reports", label: "Reports" },
 ];
+
+export default function TicketsPage() {
+  return <TicketsClient />;
+}
 
 export function Sidebar() {
   const pathname = usePathname();

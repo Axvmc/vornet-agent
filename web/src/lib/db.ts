@@ -1,13 +1,19 @@
-﻿import { Pool } from "pg";
+import { Pool } from "pg";
 
-const globalForPg = globalThis as unknown as { pgPool?: Pool };
+const connectionString = process.env.VORNET_DATABASE_URL;
 
-export const pool =
-  globalForPg.pgPool ??
-  new Pool({
-    connectionString: process.env.VORNET_DATABASE_URL,
-    max: 5,
-    idleTimeoutMillis: 30_000,
-  });
+if (!connectionString) {
+  throw new Error(
+    "VORNET_DATABASE_URL is not set. Copy .env.example to .env.local and fill it."
+  );
+}
 
-if (process.env.NODE_ENV !== "production") globalForPg.pgPool = pool;
+export const pool = new Pool({
+  connectionString,
+  ssl: connectionString.includes("sslmode=require")
+    ? { rejectUnauthorized: false }
+    : undefined,
+  max: 10,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 10_000,
+});

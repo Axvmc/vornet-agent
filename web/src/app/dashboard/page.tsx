@@ -108,7 +108,11 @@ export default function OverviewPage() {
           {stats.map((s) => (
             <div
               key={s.label}
+<<<<<<< HEAD
               className="shrink-0 rounded-xl border border-neutral-200 bg-white p-4"
+=======
+              className="shrink-0 rounded-2xl border border-neutral-200/80 bg-white shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] hover:shadow-[0_8px_24px_-6px_rgba(15,23,42,0.12)] transition-shadow p-4"
+>>>>>>> 798c378 (feat(web): ticketing AI, live dashboard, logs redesign, approval floating, markdown, realtime clock)
             >
               <p className="text-xs text-neutral-500">{s.label}</p>
               <p
@@ -136,7 +140,11 @@ export default function OverviewPage() {
         </div>
 
         <div className="flex min-h-0 flex-col gap-4 overflow-hidden lg:col-span-3">
+<<<<<<< HEAD
           <div className="shrink-0 rounded-xl border border-neutral-200 bg-white p-4">
+=======
+          <div className="shrink-0 rounded-2xl border border-neutral-200/80 bg-white shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] hover:shadow-[0_8px_24px_-6px_rgba(15,23,42,0.12)] transition-shadow p-4">
+>>>>>>> 798c378 (feat(web): ticketing AI, live dashboard, logs redesign, approval floating, markdown, realtime clock)
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Topology</h2>
               <Link
@@ -151,7 +159,11 @@ export default function OverviewPage() {
             </div>
           </div>
 
+<<<<<<< HEAD
           <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-neutral-200 bg-white p-4">
+=======
+          <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-neutral-200/80 bg-white shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] hover:shadow-[0_8px_24px_-6px_rgba(15,23,42,0.12)] transition-shadow p-4">
+>>>>>>> 798c378 (feat(web): ticketing AI, live dashboard, logs redesign, approval floating, markdown, realtime clock)
             <div className="flex shrink-0 items-center justify-between">
               <h2 className="text-sm font-semibold">ACTIVE ALERT</h2>
               <span className="rounded-full bg-red-500 px-2 py-0.5 text-xs font-bold text-white">
