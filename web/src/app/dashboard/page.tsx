@@ -167,24 +167,29 @@ export default function OverviewPage() {
                 {alerts.length}
               </span>
             </div>
+
             {alerts.length === 0 ? (
               <p className="mt-3 text-xs text-neutral-400">Tidak ada alert terbuka.</p>
             ) : (
-              <ul className="mt-3 divide-y divide-neutral-100">
-                {alerts.map((a) => (
-                  <li key={a.id} className="flex items-center gap-2 py-2 text-sm">
-                    <span className={`inline-block h-2 w-2 rounded-full ${dot(a.level)}`} />
-                    <span className="text-neutral-700">
-                      {a.title} — {a.device_name || a.device_id?.slice(0, 8)}
-                    </span>
-                    <span className="ml-auto text-xs text-neutral-400">{severityLabel(a.level)}</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="mt-3 max-h-64 overflow-y-auto pr-1">
+                <ul className="divide-y divide-neutral-100">
+                  {alerts.map((a) => (
+                    <li key={a.id} className="flex items-center gap-2 py-2 text-sm">
+                      <span className={`inline-block h-2 w-2 rounded-full ${dot(a.level)}`} />
+                      <span className="text-neutral-700">
+                        {a.title} — {a.device_name || a.device_id?.slice(0, 8)}
+                      </span>
+                      <span className="ml-auto text-xs text-neutral-400">
+                        {severityLabel(a.level)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
         </div>
-      </div>
-    </div>
+      </div>    
+    </div>      
   );
 }

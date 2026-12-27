@@ -19,9 +19,9 @@ export function Sidebar() {
   const isSettingsActive = pathname.startsWith("/dashboard/settings");
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r border-neutral-200 bg-white">
+    <aside className="flex h-screen w-56 shrink-0 flex-col border-r border-neutral-200 bg-white">
       {/* Logo */}
-       <div className="flex h-14 items-center gap-2 px-4">
+      <div className="flex h-14 shrink-0 items-center gap-2 px-4">
         <img
           src="/vornet-logo.webp"
           alt="Vornet"
@@ -30,7 +30,7 @@ export function Sidebar() {
       </div>
 
       {/* Menu utama */}
-      <nav className="flex-1 space-y-1 px-2 py-2">
+      <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-2">
         {MENU.map((item) => {
           const active =
             item.href === "/dashboard"
@@ -52,8 +52,8 @@ export function Sidebar() {
         })}
       </nav>
 
-      {/* Settings di paling bawah, pakai ikon gear */}
-      <div className="border-t border-neutral-200 px-2 py-2">
+      {/* Settings selalu di paling bawah */}
+      <div className="shrink-0 border-t border-neutral-200 px-2 py-2">
         <Link
           href="/dashboard/settings"
           className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm ${

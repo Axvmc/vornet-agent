@@ -394,13 +394,10 @@ export function VornetChat() {
       {/* ================= SIDEBAR KIRI ================= */}
       <aside className="flex h-full w-60 shrink-0 flex-col overflow-hidden border-r border-neutral-200 bg-white p-3">
         
-        <div className="mb-4 flex shrink-0 items-center gap-2">
-          <img
-            src="/vornet-logo.webp"
-            alt="Vornet" 
-            className="h-20 w-auto mix-blend-multiply"
-          />
-        </div>
+<div className="mb-4 flex shrink-0 items-center gap-2">
+  <span className="text-lg font-bold text-red-600">✳ Vornet</span>
+  <span className="text-xs leading-none text-neutral-400 translate-y-[2px]">AI</span>
+</div>
 
         <button
           onClick={newChat}
