@@ -91,17 +91,52 @@ function resetPositions() {
   clearSavedPositions();
 }
 
-  function edgePath(a: Node, b: Node) {
-    const pa = positions[a.id];
-    const pb = positions[b.id];
-    if (!pa || !pb) return "";
-    const x1 = pa.x + NODE_W / 2;
-    const y1 = pa.y + NODE_H;
-    const x2 = pb.x + NODE_W / 2;
-    const y2 = pb.y;
+function edgePath(a: Node, b: Node) {
+  const pa = positions[a.id];
+  const pb = positions[b.id];
+  if (!pa || !pb) return "";
+
+  const ax = pa.x + NODE_W / 2;
+  const ay = pa.y + NODE_H / 2;
+  const bx = pb.x + NODE_W / 2;
+  const by = pb.y + NODE_H / 2;
+
+  const dx = bx - ax;
+  const dy = by - ay;
+
+  // tentukan sisi keluar: horizontal atau vertikal dominan
+  let x1 = ax, y1 = ay, x2 = bx, y2 = by;
+
+  if (Math.abs(dx) > Math.abs(dy)) {
+    // keluar dari sisi kiri/kanan
+    if (dx > 0) {
+      x1 = pa.x + NODE_W; // border kanan
+      x2 = pb.x;          // border kiri
+    } else {
+      x1 = pa.x;          // border kiri
+      x2 = pb.x + NODE_W; // border kanan
+    }
+    y1 = ay;
+    y2 = by;
+
+    const midX = (x1 + x2) / 2;
+    return `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
+  } else {
+    // keluar dari sisi atas/bawah
+    if (dy > 0) {
+      y1 = pa.y + NODE_H; // border bawah
+      y2 = pb.y;          // border atas
+    } else {
+      y1 = pa.y;          // border atas
+      y2 = pb.y + NODE_H; // border bawah
+    }
+    x1 = ax;
+    x2 = bx;
+
     const midY = (y1 + y2) / 2;
     return `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
   }
+}
 
   return (
     <div className="p-6">

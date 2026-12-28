@@ -5,6 +5,12 @@ import { toast } from "sonner";
 import { ChatPanel } from "@/components/dashboard/ChatPanel";
 import { TopologyMini } from "@/components/dashboard/TopologyMini";
 
+import {
+  ResizablePanelGroup,
+  ResizablePanel,
+  ResizableHandle,
+} from "@/components/ui/resizable";
+
 type Summary = {
   system_status_pct: number;
   device_uptime_pct: number;
@@ -108,11 +114,7 @@ export default function OverviewPage() {
           {stats.map((s) => (
             <div
               key={s.label}
-<<<<<<< HEAD
-              className="shrink-0 rounded-xl border border-neutral-200 bg-white p-4"
-=======
               className="shrink-0 rounded-2xl border border-neutral-200/80 bg-white shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] hover:shadow-[0_8px_24px_-6px_rgba(15,23,42,0.12)] transition-shadow p-4"
->>>>>>> 798c378 (feat(web): ticketing AI, live dashboard, logs redesign, approval floating, markdown, realtime clock)
             >
               <p className="text-xs text-neutral-500">{s.label}</p>
               <p
@@ -140,66 +142,69 @@ export default function OverviewPage() {
         </div>
 
         <div className="flex min-h-0 flex-col gap-4 overflow-hidden lg:col-span-3">
-<<<<<<< HEAD
-          <div className="shrink-0 rounded-xl border border-neutral-200 bg-white p-4">
-=======
-          <div className="shrink-0 rounded-2xl border border-neutral-200/80 bg-white shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] hover:shadow-[0_8px_24px_-6px_rgba(15,23,42,0.12)] transition-shadow p-4">
->>>>>>> 798c378 (feat(web): ticketing AI, live dashboard, logs redesign, approval floating, markdown, realtime clock)
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Topology</h2>
-              <Link
-                href="/dashboard/topology"
-                className="text-xs text-red-600 hover:underline"
-              >
-                Lihat detail →
-              </Link>
-            </div>
-            <div className="mt-3">
-              <TopologyMini />
-            </div>
-          </div>
-
-<<<<<<< HEAD
-          <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-neutral-200 bg-white p-4">
-=======
-          <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-neutral-200/80 bg-white shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] hover:shadow-[0_8px_24px_-6px_rgba(15,23,42,0.12)] transition-shadow p-4">
->>>>>>> 798c378 (feat(web): ticketing AI, live dashboard, logs redesign, approval floating, markdown, realtime clock)
-            <div className="flex shrink-0 items-center justify-between">
-              <h2 className="text-sm font-semibold">ACTIVE ALERT</h2>
-              <span className="rounded-full bg-red-500 px-2 py-0.5 text-xs font-bold text-white">
-                {alerts.length}
-              </span>
-            </div>
-
-            {alerts.length === 0 ? (
-              <p className="mt-3 text-xs text-neutral-400">
-                Tidak ada alert terbuka.
-              </p>
-            ) : (
-              <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1">
-                <ul className="divide-y divide-neutral-100">
-                  {alerts.map((a) => (
-                    <li
-                      key={a.id}
-                      className="flex items-center gap-2 py-2 text-sm"
-                    >
-                      <span
-                        className={`inline-block h-2 w-2 rounded-full ${dot(
-                          a.level
-                        )}`}
-                      />
-                      <span className="text-neutral-700">
-                        {a.title} — {a.device_name || a.device_id?.slice(0, 8)}
-                      </span>
-                      <span className="ml-auto text-xs text-neutral-400">
-                        {severityLabel(a.level)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+          <ResizablePanelGroup
+            direction="vertical"
+            autoSaveId="dashboard-topology-alert"
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden"
+          >
+            <ResizablePanel defaultSize={50} minSize={20} className="min-h-0">
+              <div className="flex h-full flex-col rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)]">
+                <div className="flex shrink-0 items-center justify-between">
+                  <h2 className="text-sm font-semibold">Topology</h2>
+                  <Link
+                    href="/dashboard/topology"
+                    className="text-xs text-red-600 hover:underline"
+                  >
+                    Lihat detail →
+                  </Link>
+                </div>
+                <div className="mt-3 min-h-0 flex-1 overflow-hidden">
+                  <TopologyMini />
+                </div>
               </div>
-            )}
-          </div>
+            </ResizablePanel>
+
+            <ResizableHandle withHandle className="my-1" />
+
+            <ResizablePanel defaultSize={50} minSize={20} className="min-h-0">
+              <div className="flex h-full min-h-0 flex-col rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)]">
+                <div className="flex shrink-0 items-center justify-between">
+                  <h2 className="text-sm font-semibold">ACTIVE ALERT</h2>
+                  <span className="rounded-full bg-red-500 px-2 py-0.5 text-xs font-bold text-white">
+                    {alerts.length}
+                  </span>
+                </div>
+                {alerts.length === 0 ? (
+                  <p className="mt-3 text-xs text-neutral-400">
+                    Tidak ada alert terbuka.
+                  </p>
+                ) : (
+                  <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1">
+                    <ul className="divide-y divide-neutral-100">
+                      {alerts.map((a) => (
+                        <li
+                          key={a.id}
+                          className="flex items-center gap-2 py-2 text-sm"
+                        >
+                          <span
+                            className={`inline-block h-2 w-2 rounded-full ${dot(
+                              a.level
+                            )}`}
+                          />
+                          <span className="text-neutral-700">
+                            {a.title} — {a.device_name || a.device_id?.slice(0, 8)}
+                          </span>
+                          <span className="ml-auto text-xs text-neutral-400">
+                            {severityLabel(a.level)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </ResizablePanel>
+          </ResizablePanelGroup>
         </div>
       </div>
     </div>
