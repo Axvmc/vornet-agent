@@ -25,7 +25,9 @@ export async function GET(req: NextRequest) {
     }
     if (q && q.trim()) {
       params.push(`%${q.trim()}%`);
-      where.push(`(t.title ILIKE $${params.length} OR t.description ILIKE $${params.length} OR COALESCE(t.reporter_name,'') ILIKE $${params.length} OR COALESCE(t.reference_id,'') ILIKE $${params.length})`);
+      where.push(
+        `(t.title ILIKE $${params.length} OR t.description ILIKE $${params.length} OR COALESCE(t.reporter_name,'') ILIKE $${params.length} OR COALESCE(t.reference_id,'') ILIKE $${params.length})`
+      );
     }
 
     params.push(limit);
@@ -40,7 +42,12 @@ export async function GET(req: NextRequest) {
              t.auto_resolved,
              t.replied_at, t.reviewed_by::text, t.reviewed_at,
              t.created_at, t.resolved_at,
-             GREATEST(t.created_at, COALESCE(t.replied_at, t.created_at), COALESCE(t.reviewed_at, t.created_at), COALESCE(t.resolved_at, t.created_at)) AS last_updated
+             GREATEST(
+               t.created_at,
+               COALESCE(t.replied_at, t.created_at),
+               COALESCE(t.reviewed_at, t.created_at),
+               COALESCE(t.resolved_at, t.created_at)
+             ) AS last_updated
         FROM tickets t
         LEFT JOIN devices d ON d.id = t.device_id
         ${where.length ? "WHERE " + where.join(" AND ") : ""}
@@ -54,7 +61,12 @@ export async function GET(req: NextRequest) {
            WHEN 'closed' THEN 5
            ELSE 6
          END,
-         GREATEST(t.created_at, COALESCE(t.replied_at, t.created_at), COALESCE(t.reviewed_at, t.created_at), COALESCE(t.resolved_at, t.created_at)) DESC
+         GREATEST(
+           t.created_at,
+           COALESCE(t.replied_at, t.created_at),
+           COALESCE(t.reviewed_at, t.created_at),
+           COALESCE(t.resolved_at, t.created_at)
+         ) DESC
        LIMIT $${limitIdx}
     `;
 
@@ -69,7 +81,14 @@ export async function GET(req: NextRequest) {
         COUNT(*) FILTER (WHERE auto_resolved = true)::int AS auto_resolved
       FROM tickets
     `);
-    const stats = statsRes.rows[0] ?? { total: 0, resolved: 0, needs_human: 0, open: 0, auto_resolved: 0 };
+
+    const stats = statsRes.rows[0] ?? {
+      total: 0,
+      resolved: 0,
+      needs_human: 0,
+      open: 0,
+      auto_resolved: 0,
+    };
 
     return NextResponse.json({ tickets: res.rows, stats });
   } catch (err) {
@@ -95,15 +114,17 @@ export async function POST(req: NextRequest) {
 
     const res = await pool.query(
       `INSERT INTO tickets (id, reference_id, title, description, reporter_name, device_id, status)
-       VALUES (gen_random_uuid(), 'TKT-' || UPPER(SUBSTRING(gen_random_uuid()::text, 1, 8)), $1, $2, $3, $4, 'open')
+       VALUES (
+         gen_random_uuid(),
+         'TKT-' || UPPER(SUBSTRING(gen_random_uuid()::text, 1, 8)),
+         $1, $2, $3, $4::uuid, 'open'
+       )
        RETURNING id::text, reference_id, title, description, reporter_name,
                  device_id::text, status, created_at`,
       [title, description, reporterName, deviceId]
     );
 
     const created = res.rows[0];
-
-    // Auto AI process: triage → auto-reply (medium/low) atau escalate (high/critical)
     const ai = await autoProcessNewTicket(created.id);
 
     const finalRes = await pool.query(
@@ -111,7 +132,8 @@ export async function POST(req: NextRequest) {
               t.device_id::text, t.status, t.urgency_ai, t.urgency_final, t.category,
               t.confidence::float AS confidence, t.ai_reasoning, t.ai_reply,
               t.auto_resolved, t.replied_at, t.created_at, t.resolved_at
-         FROM tickets t WHERE t.id = $1`,
+         FROM tickets t
+        WHERE t.id = $1::uuid`,
       [created.id]
     );
 

@@ -8,6 +8,7 @@ import {
   UserCheck, Wifi, WifiOff, Play, Pause, FileText
 } from "lucide-react";
 import { TicketCreateModal } from "./TicketCreateModal";
+import { url } from "inspector/promises";
 
 export type TicketRow = {
   id: string;
@@ -127,8 +128,16 @@ export function TicketsClient() {
       if (urgencyFilter !== "all") params.set("urgency", urgencyFilter);
       if (q.trim()) params.set("q", q.trim());
 
-      const res = await fetch(`/api/tickets?${params.toString()}`, { cache: "no-store" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const qs = params.toString();
+      const endpoint = qs ? `/api/tickets?${qs}` : "/api/tickets";
+
+      const res = await fetch(endpoint, { cache: "no-store" });
+      if (!res.ok) {
+        const body = await res.text().catch(() => "");
+        console.error("[TicketsClient] fetch failed:", res.status, endpoint, body);
+        throw new Error(`HTTP ${res.status}`);
+      }
+
       const data = await res.json();
       setTickets(data.tickets ?? []);
       setStats(data.stats ?? { total: 0, resolved: 0, needs_human: 0, open: 0, auto_resolved: 0 });
