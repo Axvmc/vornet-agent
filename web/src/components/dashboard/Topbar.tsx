@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React from "react";
 import { RealtimeClock } from "./RealtimeClock";
@@ -11,8 +11,6 @@ export function Topbar() {
       </p>
       <div className="flex items-center gap-4 text-xs text-neutral-500">
         <RealtimeClock />
-        <span className="inline-block h-2 w-2 rounded-full bg-green-500" />
-        <span>Notif</span>
       </div>
     </header>
   );

@@ -464,10 +464,39 @@ export function TicketDetailClient({ ticketId }: { ticketId: string }) {
               </div>
 
               {!ticket.ai_reply ? (
-                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-sm text-slate-500">
-                  {ticket.urgency_ai
-                    ? "Klik Generate Reply untuk buat draft otomatis."
-                    : "Lakukan triage AI dulu, lalu generate reply."}
+                <div className="space-y-3">
+                  <textarea
+                    value={replyDraft}
+                    onChange={(e) => setReplyDraft(e.target.value)}
+                    rows={5}
+                    placeholder="Tulis balasan langsung dari admin/teknisi ke pelapor, atau klik Generate AI untuk buat draft..."
+                    className="w-full rounded-lg border border-slate-200 p-3 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs text-slate-400">
+                      Tiket high/critical bisa dibalas manual tanpa nunggu AI.
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={generateReply}
+                        disabled={generatingReply || !ticket.urgency_ai}
+                        className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                      >
+                        {generatingReply ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                        Generate AI
+                      </button>
+                      <button
+                        type="button"
+                        onClick={sendReply}
+                        disabled={sendingReply || !replyDraft.trim()}
+                        className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                      >
+                        {sendingReply ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                        Kirim Reply
+                      </button>
+                    </div>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-3">

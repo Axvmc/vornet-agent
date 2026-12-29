@@ -49,7 +49,7 @@ export function TopologyMini() {
     };
   }, []);
 
-function edgePath(a: Node, b: Node) {
+function edgePath(a: TopoNode, b: TopoNode) {
   const pa = positions[a.id];
   const pb = positions[b.id];
   if (!pa || !pb) return "";
