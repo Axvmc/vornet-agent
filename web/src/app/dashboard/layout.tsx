@@ -13,7 +13,7 @@ export default function DashboardLayout({
       <Sidebar />
       <div className="flex flex-1 flex-col overflow-hidden">
         <Topbar />
-        <main className="flex-1 overflow-auto bg-slate-100">{children}</main>
+      <main className="flex-1 min-h-0 overflow-auto bg-slate-100">{children}</main>
       </div>
       <Toaster />
     </div>

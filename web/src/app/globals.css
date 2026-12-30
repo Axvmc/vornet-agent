@@ -149,3 +149,67 @@
     box-shadow: inset 9px 0 6px -1px rgb(0 0 0 / 0.02);
   }
 }
+
+/* =========================================================
+   VORNET DARK MODE — global override
+   Aktif kalau <html class="dark"> terpasang
+   ========================================================= */
+html.dark body,
+html.dark .bg-slate-50 { background-color: #0a0e17 !important; color: #e5e7eb !important; }
+html.dark .bg-slate-100 { background-color: #131a2b !important; }
+html.dark .bg-white { background-color: #0f1424 !important; }
+html.dark .bg-neutral-50 { background-color: #131a2b !important; }
+html.dark .bg-neutral-100 { background-color: #1a2236 !important; }
+html.dark .bg-neutral-200 { background-color: #1e293b !important; }
+html.dark .bg-white\/5 { background-color: rgba(255,255,255,0.04) !important; }
+html.dark .bg-white\/10 { background-color: rgba(255,255,255,0.08) !important; }
+
+html.dark .border-slate-200,
+html.dark .border-slate-100,
+html.dark .border-neutral-200,
+html.dark .border-neutral-200\/80,
+html.dark .border-neutral-100 { border-color: rgba(255,255,255,0.10) !important; }
+html.dark .border-slate-300,
+html.dark .border-neutral-300 { border-color: rgba(255,255,255,0.15) !important; }
+
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-neutral-900,
+html.dark .text-neutral-800 { color: #f8fafc !important; }
+html.dark .text-slate-700,
+html.dark .text-neutral-700 { color: #cbd5e1 !important; }
+html.dark .text-slate-600,
+html.dark .text-neutral-600 { color: #94a3b8 !important; }
+html.dark .text-slate-500,
+html.dark .text-neutral-500 { color: #64748b !important; }
+html.dark .text-slate-400,
+html.dark .text-neutral-400 { color: #475569 !important; }
+
+/* Input & select */
+html.dark input,
+html.dark textarea,
+html.dark select {
+  background-color: #131a2b !important;
+  color: #e5e7eb !important;
+  border-color: rgba(255,255,255,0.15) !important;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder { color: #475569 !important; }
+
+/* Hover */
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-neutral-50:hover { background-color: rgba(255,255,255,0.05) !important; }
+
+/* Shadows lebih subtil di dark */
+html.dark .shadow-sm,
+html.dark .shadow-md,
+html.dark .shadow-lg,
+html.dark .shadow-2xl { box-shadow: 0 4px 16px -4px rgba(0,0,0,0.6) !important; }
+
+/* Sidebar & Topbar */
+html.dark aside,
+html.dark header { background-color: #0f1424 !important; border-color: rgba(255,255,255,0.08) !important; }
+
+/* Theme switch transition */
+html { transition: background-color 0.2s ease, color 0.2s ease; }
