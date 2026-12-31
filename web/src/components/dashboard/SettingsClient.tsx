@@ -85,7 +85,7 @@ function detectSession(): Session {
 
   const resolution =
     typeof window !== "undefined"
-      ? `${window.screen.width} Ã— ${window.screen.height}`
+      ? `${window.screen.width} × ${window.screen.height}`
       : "-";
 
   const language =
@@ -153,7 +153,6 @@ export function SettingsClient() {
       setProfile(json.profile);
       setOriginalProfile(json.profile);
 
-      // Paksa language ke "en" kalau DB masih "id" (karena ID coming soon)
       const normalizedPrefs = {
         ...json.preferences,
         language: json.preferences?.language === "id" ? "en" : (json.preferences?.language ?? "en"),
@@ -163,12 +162,12 @@ export function SettingsClient() {
       setPreferences(normalizedPrefs);
       setOriginalPreferences(normalizedPrefs);
 
-      if (json.preferences?.theme) {
-        applyTheme(json.preferences.theme);
+      if (normalizedPrefs?.theme) {
+        applyTheme(normalizedPrefs.theme);
       }
-      if (json.preferences?.timezone) {
+      if (normalizedPrefs?.timezone) {
         try {
-          localStorage.setItem("vornet_timezone", json.preferences.timezone);
+          localStorage.setItem("vornet_timezone", normalizedPrefs.timezone);
         } catch {}
       }
     } catch (e) {
@@ -485,7 +484,7 @@ function AccountTab({
             <button
               disabled
               className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-xs text-slate-400"
-              title="Belum tersedia â€” butuh setup auth backend"
+              title="Belum tersedia — butuh setup auth backend"
             >
               <span className="flex items-center gap-2">
                 <Lock className="h-3.5 w-3.5" />
@@ -496,7 +495,7 @@ function AccountTab({
             <button
               disabled
               className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-xs text-slate-400"
-              title="Belum tersedia â€” butuh setup auth backend"
+              title="Belum tersedia — butuh setup auth backend"
             >
               <span className="flex items-center gap-2">
                 <Mail className="h-3.5 w-3.5" />
@@ -536,7 +535,7 @@ function SessionRow({ session }: { session: Session }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-semibold text-slate-900">
-            {session.device} Â· {session.browser}
+            {session.device} · {session.browser}
           </p>
           <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
             Current
@@ -544,16 +543,16 @@ function SessionRow({ session }: { session: Session }) {
         </div>
 
         <p className="mt-1 text-xs text-slate-600">
-          {session.os} Â· {session.location || tzShort} Â· {session.timezone}
+          {session.os} · {session.location || tzShort} · {session.timezone}
         </p>
 
         <p className="mt-0.5 text-[11px] text-slate-500">
-          {session.resolution} Â· {session.language} Â· {session.platform}
+          {session.resolution} · {session.language} · {session.platform}
         </p>
 
         {session.ip && (
           <p className="mt-0.5 font-mono text-[10px] text-slate-400">
-            IP: {session.ip} Â· Device: {session.deviceId}
+            IP: {session.ip} · Device: {session.deviceId}
           </p>
         )}
       </div>
@@ -770,7 +769,7 @@ function AboutTab({ session }: { session: Session | null }) {
         <div className="flex items-center gap-3">
           <div className="flex h-16 w-16 items-center justify-center rounded-xl border border-slate-200 bg-slate-50">
             <div className="text-center">
-              <div className="text-lg font-bold text-red-600">âœ±</div>
+              <div className="text-lg font-bold text-red-600">✱</div>
               <div className="text-[8px] font-semibold text-slate-700">Vornet</div>
             </div>
           </div>
@@ -790,7 +789,7 @@ function AboutTab({ session }: { session: Session | null }) {
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Developed By
           </p>
-          <p className="text-sm text-slate-700">Vornet Team â€” Sukses Terus</p>
+          <p className="text-sm text-slate-700">Vornet Team — Sukses Terus</p>
         </div>
         <p className="text-xs text-slate-500">
           Vornet Agent is a modern network monitoring and management solution
