@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   },
   description: "Agentic Network Operations Platform dengan AI Agent & Human-in-the-Loop.",
   icons: {
-    icon: "/vornet-logo.webp",
+    icon: "/vornet-logo-tab.webp",
   },
 };
 

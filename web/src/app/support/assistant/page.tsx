@@ -12,7 +12,7 @@ export default function SupportAssistantPage() {
           status, or create tickets.
         </p>
         <Link
-          href="/dashboard/chat"
+          href="/support/assistant/chat"
           className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700"
         >
           Open AI Chat <ArrowRight className="h-4 w-4" />
