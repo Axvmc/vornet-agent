@@ -5,10 +5,9 @@ import Link from "next/link";
 import {
   Plus, Search, RefreshCw, Download, Filter, ChevronRight, ChevronLeft,
   CheckCircle2, Clock, AlertTriangle, CircleDot, XCircle, Sparkles, Bot,
-  UserCheck, Wifi, WifiOff, Play, Pause, FileText
+  UserCheck, Wifi, WifiOff, Play, Pause, FileText, ExternalLink
 } from "lucide-react";
 import { TicketCreateModal } from "./TicketCreateModal";
-import { url } from "inspector/promises";
 
 export type TicketRow = {
   id: string;
@@ -73,32 +72,28 @@ function aiTraceBadge(t: TicketRow) {
   if (t.auto_resolved) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-        <Bot className="h-3 w-3" />
-        AI Auto-Solved
+        <Bot className="h-3 w-3" /> AI Auto-Solved
       </span>
     );
   }
   if (t.status === "needs_review" && t.urgency_ai) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-        <UserCheck className="h-3 w-3" />
-        Escalated to Human
+        <UserCheck className="h-3 w-3" /> Escalated to Human
       </span>
     );
   }
   if (t.replied_at && t.ai_reply) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
-        <Sparkles className="h-3 w-3" />
-        AI Replied
+        <Sparkles className="h-3 w-3" /> AI Replied
       </span>
     );
   }
   if (t.urgency_ai) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-        <Sparkles className="h-3 w-3" />
-        AI Triaged
+        <Sparkles className="h-3 w-3" /> AI Triaged
       </span>
     );
   }
@@ -154,7 +149,6 @@ export function TicketsClient() {
     return () => clearTimeout(t);
   }, [load]);
 
-  // Realtime polling tiap 4 detik saat live=true
   useEffect(() => {
     if (!live) return;
     tickRef.current = setInterval(() => {
@@ -243,6 +237,16 @@ export function TicketsClient() {
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             </button>
+            <Link
+              href="/support/submit"
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              title="Buka portal publik (Open Ticket)"
+            >
+              Public Portal
+              <ExternalLink className="h-3 w-3" />
+            </Link>
             <button
               onClick={() => setShowCreate(true)}
               className="flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
@@ -253,7 +257,7 @@ export function TicketsClient() {
           </div>
         </div>
 
-        {/* ===== KPI Bar (ala screenshot) ===== */}
+        {/* ===== KPI Bar ===== */}
         <div className="mb-5 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-3">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-700">
@@ -286,7 +290,7 @@ export function TicketsClient() {
           </div>
         </div>
 
-        {/* ===== Toolbar Search + Filter + Download ===== */}
+        {/* ===== Toolbar ===== */}
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -341,8 +345,87 @@ export function TicketsClient() {
           </div>
         )}
 
-        {/* ===== Table ===== */}
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        {/* ===== Mobile Card View ===== */}
+        <div className="space-y-3 md:hidden">
+          {loading && tickets.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">
+              Memuat tickets...
+            </div>
+          ) : tickets.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
+              <FileText className="mx-auto h-8 w-8 text-slate-300" />
+              <p className="mt-2 text-sm font-medium text-slate-600">Belum ada ticket</p>
+            </div>
+          ) : (
+            pageTickets.map((t) => {
+              const sMeta = STATUS_META[t.status] ?? STATUS_META.open;
+              const urg = t.urgency_final ?? t.urgency_ai;
+              const uMeta = urg ? URGENCY_META[urg] : null;
+              return (
+                <Link
+                  key={t.id}
+                  href={`/dashboard/tickets/${t.id}`}
+                  className="block rounded-xl border border-slate-200 bg-white p-4 shadow-sm active:bg-slate-50"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-mono text-[10px] font-semibold text-slate-500">
+                        {refId(t)}
+                      </p>
+                      <p className="mt-0.5 truncate text-sm font-semibold text-slate-900">
+                        {t.title}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                        {t.reporter_name || "Anonim"}
+                        {t.device_name ? ` ${"\u00B7"} ${t.device_name}` : ""}
+                      </p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className={`inline-flex items-center gap-1 rounded-full ${sMeta.bg} ${sMeta.color} px-2 py-0.5 text-[10px] font-semibold`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${sMeta.dot}`} />
+                      {sMeta.label}
+                    </span>
+                    {uMeta && (
+                      <span className={`rounded-full ${uMeta.bg} ${uMeta.color} px-2 py-0.5 text-[10px] font-bold tracking-wide`}>
+                        {uMeta.label}
+                      </span>
+                    )}
+                    {aiTraceBadge(t)}
+                  </div>
+                  <p className="mt-2 text-[10px] text-slate-400">
+                    {fmtDate(t.created_at)} {String.fromCharCode(183)} Updated {fmtDate(t.last_updated ?? t.resolved_at ?? t.replied_at ?? t.created_at)}
+                  </p>
+                </Link>
+              );
+            })
+          )}
+          {tickets.length > 0 && (
+            <div className="flex items-center justify-between px-1 py-2 text-xs text-slate-500">
+              <button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page === 1}
+                className="rounded-md border border-slate-200 px-3 py-1.5 text-xs disabled:opacity-40"
+              >
+                Prev
+              </button>
+              <span>
+                Page {page} / {totalPages}
+              </span>
+              <button
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page === totalPages}
+                className="rounded-md border border-slate-200 px-3 py-1.5 text-xs disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* ===== Desktop Table ===== */}
+        <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm md:block">
           {loading && tickets.length === 0 ? (
             <div className="p-12 text-center text-sm text-slate-400">Memuat tickets...</div>
           ) : tickets.length === 0 ? (
@@ -410,7 +493,7 @@ export function TicketsClient() {
                           </Link>
                           <p className="mt-0.5 truncate text-[11px] text-slate-400">
                             {t.reporter_name || "Anonim"}
-                            {t.device_name ? ` · ${t.device_name}` : ""}
+                            {t.device_name ? ` ${"\u00B7"} ${t.device_name}` : ""}
                           </p>
                         </td>
                         <td className="px-3 py-3">
@@ -445,10 +528,9 @@ export function TicketsClient() {
                 </tbody>
               </table>
 
-              {/* Footer pagination */}
               <div className="flex items-center justify-between border-t border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
                 <span>
-                  Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, tickets.length)} from {tickets.length}
+                  Showing {(page - 1) * pageSize + 1} {String.fromCharCode(8211)} {Math.min(page * pageSize, tickets.length)} from {tickets.length}
                 </span>
                 <div className="flex items-center gap-1">
                   <button

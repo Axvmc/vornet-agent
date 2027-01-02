@@ -13,7 +13,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: {
     default: "Vornet",
-    template: "%s · Vornet",
+    template: "%s \u00B7 Vornet",
   },
   description: "Agentic Network Operations Platform dengan AI Agent & Human-in-the-Loop.",
   icons: {

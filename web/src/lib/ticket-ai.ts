@@ -66,7 +66,13 @@ export async function runAiTriage(ticket: TicketBase): Promise<{
     .filter(Boolean)
     .join("\n");
 
-  const raw = await groqChat({ system: TRIAGE_SYSTEM, user: userPrompt, temperature: 0.1 });
+  // Publik: langsung 20b (cepat + hemat), fallback 120b kalau gagal
+  const raw = await groqChat({
+    system: TRIAGE_SYSTEM,
+    user: userPrompt,
+    temperature: 0.1,
+    tier: "public",
+  });
   const parsed = extractJson<TriageResult>(raw);
 
   const urgency = VALID_URGENCY.includes(parsed.urgency) ? parsed.urgency : "medium";
@@ -96,7 +102,12 @@ export async function runAiReply(ticket: TicketBase & {
     .filter(Boolean)
     .join("\n");
 
-  const raw = await groqChat({ system: REPLY_SYSTEM, user: userPrompt, temperature: 0.3 });
+  const raw = await groqChat({
+    system: REPLY_SYSTEM,
+    user: userPrompt,
+    temperature: 0.3,
+    tier: "public",
+  });
   const parsed = extractJson<ReplyResult>(raw);
   const reply = String(parsed.reply ?? "").trim();
   if (!reply) throw new Error("Reply kosong dari AI");
@@ -106,12 +117,6 @@ export async function runAiReply(ticket: TicketBase & {
   };
 }
 
-/**
- * Full auto-flow setelah ticket dibuat:
- * 1. Triage AI
- * 2. medium/low → auto-reply + auto-resolved (bekas tercatat)
- * 3. high/critical → escalate ke human (needs_review)
- */
 export async function autoProcessNewTicket(ticketId: string): Promise<{
   ok: boolean;
   urgency?: string;
@@ -131,7 +136,6 @@ export async function autoProcessNewTicket(ticketId: string): Promise<{
     if (tRes.rowCount === 0) return { ok: false, error: "Ticket not found" };
     const t = tRes.rows[0] as TicketBase;
 
-    // 1) Triage
     const triage = await runAiTriage(t);
 
     await logAiTask({
@@ -146,7 +150,6 @@ export async function autoProcessNewTicket(ticketId: string): Promise<{
     const autoResolve = triage.urgency === "medium" || triage.urgency === "low";
 
     if (autoResolve) {
-      // 2a) Auto-reply + solve
       const rep = await runAiReply({
         ...t,
         urgency_ai: triage.urgency,
@@ -189,7 +192,6 @@ export async function autoProcessNewTicket(ticketId: string): Promise<{
       return { ok: true, urgency: triage.urgency, autoResolved: true };
     }
 
-    // 2b) High / Critical → escalate ke human
     await pool.query(
       `UPDATE tickets
           SET urgency_ai = $1,

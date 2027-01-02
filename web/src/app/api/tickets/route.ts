@@ -30,6 +30,13 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    // filter by reporter_name (untuk portal publik "My Tickets")
+    const reporter = req.nextUrl.searchParams.get("reporter");
+    if (reporter && reporter.trim()) {
+      params.push(reporter.trim());
+      where.push(`LOWER(COALESCE(t.reporter_name,'')) = LOWER($${params.length})`);
+    }
+
     params.push(limit);
     const limitIdx = params.length;
 

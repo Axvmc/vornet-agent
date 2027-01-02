@@ -28,10 +28,17 @@ export function Sidebar() {
     <aside className="flex h-screen w-56 shrink-0 flex-col border-r border-neutral-200 bg-white">
       {/* Logo */}
       <div className="flex h-14 shrink-0 items-center gap-2 px-4">
+        {/* Light mode — logo berwarna */}
         <img
           src="/vornet-logo.webp"
           alt="Vornet"
-          className="h-20 w-auto mix-blend-multiply"
+          className="h-9 w-auto object-contain dark:hidden"
+        />
+        {/* Dark mode — logo putih */}
+        <img
+          src="/vornet-logo-white.webp"
+          alt="Vornet"
+          className="hidden h-9 w-auto object-contain dark:block"
         />
       </div>
 

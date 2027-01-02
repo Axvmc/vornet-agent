@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   User, Mail, Calendar, Shield, Activity, Lock, Bell, Globe,
   Clock, Monitor, Smartphone, Sun, Moon, Save, Loader2, CheckCircle2,
@@ -85,7 +85,7 @@ function detectSession(): Session {
 
   const resolution =
     typeof window !== "undefined"
-      ? `${window.screen.width} × ${window.screen.height}`
+      ? `${window.screen.width} \u00D7 ${window.screen.height}`
       : "-";
 
   const language =
@@ -365,17 +365,77 @@ function PersonalTab({
   profile: Profile;
   onChange: (patch: Partial<Profile>) => void;
 }) {
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  function handleAvatarPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        // Resize ke max 256x256 biar base64 nggak kegedean
+        const max = 256;
+        let { width, height } = img;
+        if (width > max || height > max) {
+          const scale = Math.min(max / width, max / height);
+          width = Math.round(width * scale);
+          height = Math.round(height * scale);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        onChange({ avatar_url: dataUrl });
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
   return (
     <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
       <div className="flex flex-col items-center text-center">
         <div className="relative">
-          <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-100">
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="group relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-white transition hover:border-red-300"
+            title="Ganti foto profil"
+          >
             {profile.avatar_url ? (
               <img src={profile.avatar_url} alt="avatar" className="h-full w-full object-cover" />
             ) : (
-              <User className="h-14 w-14 text-slate-400" />
+              <img
+                src="/vornet-logo.webp"
+                alt="Vornet"
+                className="h-16 w-auto object-contain"
+              />
             )}
-          </div>
+            <span className="absolute inset-0 hidden items-center justify-center rounded-full bg-black/40 text-[11px] font-semibold text-white group-hover:flex">
+              Ganti Foto
+            </span>
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleAvatarPick}
+          />
+          {profile.avatar_url && (
+            <button
+              type="button"
+              onClick={() => onChange({ avatar_url: "" })}
+              className="mt-2 text-[10px] font-semibold text-rose-600 hover:underline"
+            >
+              Hapus foto
+            </button>
+          )}
         </div>
         <h2 className="mt-4 text-xl font-bold text-slate-900">
           {profile.full_name || "-"}
@@ -484,7 +544,7 @@ function AccountTab({
             <button
               disabled
               className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-xs text-slate-400"
-              title="Belum tersedia — butuh setup auth backend"
+              title="Belum tersedia ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â butuh setup auth backend"
             >
               <span className="flex items-center gap-2">
                 <Lock className="h-3.5 w-3.5" />
@@ -495,7 +555,7 @@ function AccountTab({
             <button
               disabled
               className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-xs text-slate-400"
-              title="Belum tersedia — butuh setup auth backend"
+              title="Belum tersedia ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â butuh setup auth backend"
             >
               <span className="flex items-center gap-2">
                 <Mail className="h-3.5 w-3.5" />
@@ -525,6 +585,15 @@ function AccountTab({
 
 function SessionRow({ session }: { session: Session }) {
   const tzShort = session.timezone.split("/").pop()?.replace("_", " ") ?? "";
+  const resClean = session.resolution
+    ? session.resolution
+        .replace(/[^\d]+/g, " ")
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .join(" \u00D7 ")
+    : "-";
+
   return (
     <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4">
       {session.device === "Mobile" ? (
@@ -535,7 +604,7 @@ function SessionRow({ session }: { session: Session }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-semibold text-slate-900">
-            {session.device} · {session.browser}
+            {session.device} {"\u00B7"} {session.browser}
           </p>
           <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
             Current
@@ -543,16 +612,16 @@ function SessionRow({ session }: { session: Session }) {
         </div>
 
         <p className="mt-1 text-xs text-slate-600">
-          {session.os} · {session.location || tzShort} · {session.timezone}
+          {session.os} {"\u00B7"} {session.location || tzShort} {"\u00B7"} {session.timezone}
         </p>
 
         <p className="mt-0.5 text-[11px] text-slate-500">
-          {session.resolution} · {session.language} · {session.platform}
+          {resClean} {"\u00B7"} {session.language} {"\u00B7"} {session.platform}
         </p>
 
         {session.ip && (
           <p className="mt-0.5 font-mono text-[10px] text-slate-400">
-            IP: {session.ip} · Device: {session.deviceId}
+            IP: {session.ip} {"\u00B7"} Device: {session.deviceId}
           </p>
         )}
       </div>
@@ -767,11 +836,12 @@ function AboutTab({ session }: { session: Session | null }) {
     <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
       <div className="space-y-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-16 w-16 items-center justify-center rounded-xl border border-slate-200 bg-slate-50">
-            <div className="text-center">
-              <div className="text-lg font-bold text-red-600">✱</div>
-              <div className="text-[8px] font-semibold text-slate-700">Vornet</div>
-            </div>
+          <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <img
+              src="/vornet-ai-avatar.webp"
+              alt="Vornet AI"
+              className="h-full w-full object-cover"
+            />
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-900">Vornet Agent</h2>
@@ -789,7 +859,7 @@ function AboutTab({ session }: { session: Session | null }) {
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Developed By
           </p>
-          <p className="text-sm text-slate-700">Vornet Team — Sukses Terus</p>
+          <p className="text-sm text-slate-700">{"Vornet Team \u2014 Sukses Terus"}</p>
         </div>
         <p className="text-xs text-slate-500">
           Vornet Agent is a modern network monitoring and management solution
@@ -805,15 +875,33 @@ function AboutTab({ session }: { session: Session | null }) {
 
         <InfoRow icon={Monitor} label="OS" value={session?.os ?? "-"} />
         <InfoRow icon={Globe} label="Browser" value={session?.browser ?? "-"} />
-        <InfoRow icon={ExternalLink} label="Resolution" value={session?.resolution ?? "-"} />
+        <InfoRow
+          icon={ExternalLink}
+          label="Resolution"
+          value={
+            session?.resolution
+              ? session.resolution
+                  .replace(/[^\d]+/g, " ")
+                  .trim()
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .join(" \u00D7 ")
+              : "-"
+          }
+        />
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <p className="flex items-center gap-2 text-xs font-semibold text-slate-900">
-            <KeyRound className="h-3.5 w-3.5" />
-            Need Help?
-          </p>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 opacity-90">
+          <div className="flex items-center justify-between gap-2">
+            <p className="flex items-center gap-2 text-xs font-semibold text-slate-900">
+              <KeyRound className="h-3.5 w-3.5" />
+              Need Help?
+            </p>
+            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-600">
+              Coming Soon
+            </span>
+          </div>
           <p className="mt-1 text-[11px] text-slate-500">
-            Visit our documentation or contact support
+            Documentation and support center will be available soon.
           </p>
         </div>
       </div>

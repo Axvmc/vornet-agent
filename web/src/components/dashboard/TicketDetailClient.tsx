@@ -8,6 +8,7 @@ import {
   Clock, CircleDot, XCircle, User, Server, Tag, Brain, MessageSquare,
   Trash2, Edit3, Bot, UserCheck, Activity, Wifi, WifiOff, RefreshCw
 } from "lucide-react";
+import { TicketThread } from "@/components/TicketThread";
 
 type Ticket = {
   id: string;
@@ -362,7 +363,7 @@ export function TicketDetailClient({ ticketId }: { ticketId: string }) {
                   <span className="flex items-center gap-1">
                     <Server className="h-3 w-3" />
                     {ticket.device_name}
-                    {ticket.device_ip && ` · ${ticket.device_ip}`}
+                    {ticket.device_ip && ` Â· ${ticket.device_ip}`}
                   </span>
                 )}
                 <span className="flex items-center gap-1">
@@ -426,7 +427,7 @@ export function TicketDetailClient({ ticketId }: { ticketId: string }) {
                       onChange={(e) => updateField("urgency_final", e.target.value || null)}
                       className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700"
                     >
-                      <option value="">— Belum ditentukan —</option>
+                      <option value="">â€” Belum ditentukan â€”</option>
                       {URGENCIES.map((u) => (
                         <option key={u} value={u}>{URGENCY_META[u].label}</option>
                       ))}
@@ -506,7 +507,7 @@ export function TicketDetailClient({ ticketId }: { ticketId: string }) {
                       <div>
                         <p className="font-semibold">AI sudah membalas & menyelesaikan ticket ini secara otomatis.</p>
                         <p className="mt-0.5 text-emerald-700/80">
-                          Dikirim pada {fmtDate(ticket.replied_at)} · Diselesaikan pada {fmtDate(ticket.resolved_at)}
+                          Dikirim pada {fmtDate(ticket.replied_at)} Â· Diselesaikan pada {fmtDate(ticket.resolved_at)}
                         </p>
                       </div>
                     </div>
@@ -609,7 +610,7 @@ export function TicketDetailClient({ ticketId }: { ticketId: string }) {
                       </div>
                       <p className="mt-1.5 text-xs text-slate-700">{tr.summary}</p>
                       <p className="mt-1 text-[10px] text-slate-400">
-                        {fmtDate(tr.started_at)} · {fmtTime(tr.started_at)}
+                        {fmtDate(tr.started_at)} Â· {fmtTime(tr.started_at)}
                       </p>
                     </li>
                   ))}
@@ -657,6 +658,10 @@ export function TicketDetailClient({ ticketId }: { ticketId: string }) {
           </div>
         </div>
       </div>
+
+        <div className="mt-5">
+          <TicketThread ticketId={ticket.id} viewerRole="admin" viewerName="Vornet Admin" />
+        </div>
     </div>
   );
 }

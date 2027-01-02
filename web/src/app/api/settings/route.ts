@@ -16,7 +16,7 @@ const DEFAULT_PROFILE = {
 
 const DEFAULT_PREFERENCES = {
   theme: "light",
-  language: "id",
+  language: "en",
   timezone: "Asia/Jakarta",
   notifications: {
     email: true,
@@ -56,7 +56,13 @@ export async function GET() {
 
     return NextResponse.json({
       profile: { ...DEFAULT_PROFILE, ...(profileVal ?? {}) },
-      preferences: { ...DEFAULT_PREFERENCES, ...(prefsVal ?? {}) },
+      preferences: {
+        ...DEFAULT_PREFERENCES,
+        ...(prefsVal ?? {}),
+        // normalize: language harus "en" (ID coming soon)
+        language: (prefsVal?.language === "id" || !prefsVal?.language) ? "en" : prefsVal.language,
+        timezone: "Asia/Jakarta",
+      },
     });
   } catch (err) {
     console.error("[GET /api/settings]", err);
